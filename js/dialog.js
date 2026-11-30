@@ -183,7 +183,10 @@ $('drop').onkeydown = e => { if(e.key === 'Enter' && (!state.draft || !state.dra
 $('pick').onclick = () => $('file').click();
 ['dragover','dragenter'].forEach(t => $('drop').addEventListener(t, e => { e.preventDefault(); $('drop').classList.add('over'); }));
 ['dragleave','drop'].forEach(t => $('drop').addEventListener(t, e => { e.preventDefault(); $('drop').classList.remove('over'); }));
-document.addEventListener('paste', e => { if(e.target === $('url')) return; const f = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith('image/')); if(f){ e.preventDefault(); takeFile(f.getAsFile()); } });
+document.addEventListener('paste', e => {
+  if(e.target === $('url')) return;
+  const other = document.querySelector('dialog[open]'); if(other && other !== $('dlg')) return;   // in anderen Dialogen (Rückmeldung, Warteschlange …) nicht dazwischenfunken
+  const f = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith('image/')); if(f){ e.preventDefault(); takeFile(f.getAsFile()); } });
 $('cat').onchange = () => { syncMirror(); if(state.draft && state.draft.orig) process(); };
 $('mirror').onchange = () => { state.draft.mirror = $('mirror').checked; state.draft.mirrorTouched = true; process(); };
 $('rm').onchange = () => { state.draft.rm = $('rm').checked; syncOpts(); process(); };

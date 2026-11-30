@@ -65,7 +65,10 @@ export function renderGrid(){
     return d;
   }));
 }
-function markBought(i){ i.status = 'own'; renderAll(); flush(); announce('„' + i.name + '“ ist jetzt in deinem Besitz.'); }
+function markBought(i){
+  step(); i.status = 'own'; renderAll(); flush();
+  toast('„' + i.name + '“ ist jetzt in deinem Besitz', {haptic:'success', action:{label:'Rückgängig', fn:undo}});
+}
 function openOffer(i){ if(/^https?:/.test(i.link || '')) open(i.link, '_blank', 'noopener'); }
 export function deleteItem(i){
   step();

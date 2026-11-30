@@ -1,5 +1,5 @@
 // @ts-nocheck
-import { $, announce, item, showThumb, state } from './core.js';
+import { $, announce, item, newId, showThumb, state } from './core.js';
 import { cleanPieces, placeAll } from './board.js';
 import { fitBoard, layoutItems } from './fitter.js';
 import { flush } from './storage.js';
@@ -59,7 +59,7 @@ async function saveCard(s, title) {
   const placed = cleanPieces(await layoutItems(list));
   if (!placed.length) return;
   step();
-  state.data.outfits.unshift({ id: 'o' + Date.now(), name: name || title, pieces: placed });
+  state.data.outfits.unshift({ id: newId('o'), name: name || title, pieces: placed });
   renderOuts(); flush(); haptic('success');
   toast('Outfit „' + (name || title) + '“ gespeichert', { action: { label: 'Rückgängig', fn: undo } });
   say('Outfit gespeichert');

@@ -46,10 +46,11 @@ export const thumbOf = it => { const t = thumbMap.get(it.id); return t && t.k ==
 export function showThumb(im, it){ im.src = thumbOf(it); im.dataset.th = it.id; im.dataset.tk = thumbKey(it.img); }
 export const mb = it => it && it.cut ? '' : ' mb';
 export const loadImg = (src, cors) => new Promise((res, rej) => { const i = new Image(); if(cors) i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = rej; i.src = src; });
-export const readFile = f => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); });
-export const money = (v, c) => { try{ return new Intl.NumberFormat('de-DE', {style:'currency', currency:c || 'EUR'}).format(v); }catch(e){ return v.toFixed(2) + ' ' + c; } };
+/** Liest eine Datei als data:-URL. Schlägt das Lesen fehl (Datei weg, keine Berechtigung), wird abgelehnt statt ewig zu warten. */
+export const readFile = f => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = fr.onabort = () => rej(fr.error || new Error('Datei konnte nicht gelesen werden')); fr.readAsDataURL(f); });
+export const money = (v, c) => { try{ return new Intl.NumberFormat('de-DE', {style:'currency', currency:c || 'EUR'}).format(v); }catch(e){ return Number(v).toFixed(2) + ' ' + (c || 'EUR'); } };
 export const parsePrice = Scraper.parsePrice; // Preis aus Text lesen (siehe js/scraper.js)
-export const newId = () => 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+export const newId = (prefix = 'i') => prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 /** Kündigt eine Änderung für Bildschirmleser an (aria-live). */
 export function announce(t){ const a = $('announcer'); a.textContent = ''; setTimeout(() => { a.textContent = t; }, 30); }
 export const hostOf = u => { try{ return new URL(u).hostname.replace(/^www\./, ''); }catch(e){ return ''; } };

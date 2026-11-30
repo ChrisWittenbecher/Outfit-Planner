@@ -1,5 +1,6 @@
 // @ts-nocheck
-import { $, hostOf, item, mb, money, showThumb, state } from './core.js';
+import { $, hostOf, item, mb, money, newId, showThumb, state } from './core.js';
+import { sanitizeText } from './scraper.js';
 import { cleanPieces, fixOrder, moveLayer, renderBoard } from './board.js';
 import { sumPrices } from './prices.js';
 import { haptic } from './haptics.js';
@@ -44,8 +45,10 @@ export function renderSum(){
 $('save').onclick = async () => {
   if(!state.board.length) return;
   const name = await askText({title:'Outfit speichern', label:'Name des Outfits', value:'Outfit ' + (state.data.outfits.length + 1), ok:'Speichern'}); if(name === null) return;
-  state.data.outfits.unshift({id:'o'+Date.now(), name:name || 'Outfit', pieces:JSON.parse(JSON.stringify(state.board))});
-  renderOuts(); flush(); haptic('success');
+  const nm = sanitizeText(name) || 'Outfit';
+  step(); state.data.outfits.unshift({id:newId('o'), name:nm, pieces:JSON.parse(JSON.stringify(state.board))});
+  renderOuts(); flush();
+  toast('Outfit „' + nm + '“ gespeichert', {haptic:'success', action:{label:'Rückgängig', fn:undo}});
 };
 
 export function renderOuts(){
