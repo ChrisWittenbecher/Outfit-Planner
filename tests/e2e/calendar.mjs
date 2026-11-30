@@ -98,7 +98,7 @@ try {
     await p.keyboard.press('ArrowDown');
     ok(await p.evaluate(k => document.activeElement.dataset.day === k, offset(6)), 'Pfeil runter: eine Woche weiter');
     await p.keyboard.press('PageDown');
-    const nm = new Date(); nm.setDate(1); nm.setMonth(nm.getMonth() + 1);
+    const [sy, sm] = offset(6).split('-').map(Number), nm = new Date(sy, sm, 1);   // Monat nach dem gewählten Tag (heute + 6), nicht nach heute: am Monatsende liegt der schon im nächsten Monat
     ok((await p.textContent('#calMonth')) === monthLabel(nm), 'Bild runter: nächster Monat (' + await p.textContent('#calMonth') + ')');
     await p.click('#calToday');
     ok((await p.textContent('#calMonth')) === monthLabel(new Date()) && await day(t).getAttribute('aria-pressed') === 'true', '„Heute“ springt zurück');
