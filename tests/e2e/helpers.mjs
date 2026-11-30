@@ -101,7 +101,7 @@ export async function reload(p) {
 export const engine = process.env.BROWSER || 'chromium';
 /** Service Worker sind standardmäßig gesperrt, damit page.route() in den Tests zuverlässig greift; der PWA-Test erlaubt sie ausdrücklich. */
 export const launch = async () => {
-  const browser = await playwright[engine].launch();
+  const browser = await playwright[engine].launch(process.env.PW_EXE ? { executablePath: process.env.PW_EXE } : {});
   const make = browser.newContext.bind(browser);
   browser.newContext = (opts = {}) => make({ serviceWorkers: 'block', ...opts });
   return browser;
