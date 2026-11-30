@@ -26,6 +26,7 @@ import './statspage.js';
 import { startCare } from './pwa.js';
 import { startHistory } from './history.js';
 import { startCloud } from './cloud.js';
+import { startGroups } from './groups.js';
 
 load().then(async ok => {
   setReady(ok);
@@ -35,5 +36,6 @@ load().then(async ok => {
   startHistory();
   startCare();
   startCloud();
+  startGroups();
   document.documentElement.dataset.ready = '1'; // Signal für Tests und die Fallback-Meldung
 });

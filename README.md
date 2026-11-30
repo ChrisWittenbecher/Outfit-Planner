@@ -12,7 +12,7 @@
 
 ## Überblick
 
-Der Outfit-Planner ist eine statische Web-App ohne Build-Schritt, ohne Konto und ohne Tracking. Sie läuft auf dem Smartphone genauso wie am Desktop und speichert alle Daten ausschließlich im Browser des Geräts.
+Der Outfit-Planner ist eine statische Web-App ohne Build-Schritt und ohne Tracking. Sie läuft auf dem Smartphone genauso wie am Desktop und speichert alle Daten im Browser des Geräts. Ein Konto ist freiwillig: Damit ist der Schrank auf allen Geräten aktuell, und in Gruppen lassen sich Outfits teilen, bewerten und kommentieren.
 
 Der typische Ablauf:
 
@@ -44,7 +44,8 @@ Der typische Ablauf:
 | **Backup** | Gesamten Bestand als JSON sichern und wiederherstellen, über das Konto-Menü oben rechts (Knopf „Anmelden“ bzw. dein Profilbild). Das Format bleibt über alle Versionen lesbar; Vorschaubilder gehören nicht hinein, sie entstehen beim Einlesen neu. |
 | **Schnelle Karten** | Der Kleiderschrank zeigt kleine Vorschaubilder (längste Seite 480 Pixel) statt der vollen Bilder. Sie entstehen nach und nach im Hintergrund, bleiben gespeichert und werden ersetzt, wenn sich das Bild ändert. Board und PNG-Export nutzen weiter das volle Bild. Gespeichert wird jedes Teil einzeln: Wer ein Teil umbenennt, schreibt nicht mehr den ganzen Schrank neu. |
 | **Mobil optimiert** | Bedienung mit dem Daumen: Schwebender „+“-Button, Dialoge als Bottom-Sheet, große Touch-Ziele, Unterstützung für Notch und Home-Indikator. Bewegung wird bei „Bewegung reduzieren“ des Systems abgeschaltet. Die Zurück-Taste und -Geste schließt zuerst den offenen Dialog. |
-| **Google-Sicherung** | Optional: Anmeldung mit Google über den Knopf oben rechts (danach Profilbild mit Dropdown für Stand, Backup und Abmelden; abgemeldet bietet das Dropdown „Mit Google anmelden“, Backup und Wiederherstellen). Dein Stand liegt dann in einer versteckten Datei im App-Ordner deines Google Drive (nur der Outfit-Planner sieht sie) und ist auf jedem angemeldeten Gerät aktuell. Jede Änderung geht nach etwa einer Sekunde nach Google, Änderungen von anderen Geräten holt die App von selbst; einen Knopf zum Abgleichen gibt es nicht. Bei Unterschieden fragt die App: zusammenführen, Google übernehmen oder diesen Stand behalten. Das Backup bleibt zusätzlich möglich. Einrichtung: [worker/GOOGLE.md](worker/GOOGLE.md). |
+| **Konto und Sicherung** | Optional (wenn [Supabase eingerichtet](supabase/ANLEITUNG.md) ist): Oben rechts **Anmelden** oder **Konto anlegen** mit E-Mail und Passwort, mit Bestätigungsmail und „Passwort vergessen“. Angemeldet zeigt der Knopf deinen Anfangsbuchstaben; das Menü nennt Name, Adresse und Sicherungsstand und bietet Backup, Wiederherstellen, Abmelden und **Konto löschen**. Dein ganzer Schrank liegt dann als eine Datei im privaten Speicher deines Kontos (nur du kommst daran) und ist auf jedem angemeldeten Gerät aktuell: Änderungen gehen nach etwa einer Sekunde hinaus, Änderungen von anderen Geräten holt die App von selbst. Bei Unterschieden fragt die App: zusammenführen, Stand aus dem Konto übernehmen oder diesen behalten. Die frühere Google-Sicherung gibt es seit 2.2 nicht mehr; wer angemeldet war, bekommt beim Update einen Hinweis, die Daten auf dem Gerät bleiben. |
+| **Gruppen** | Reiter **Gruppen** (mit Konto): Gruppe anlegen und andere mit dem achtstelligen **Einladungscode** einladen. „Outfit teilen“ schickt ein gespeichertes Outfit oder das aktuelle Board als Bild (wie beim Teilen-Knopf gezeichnet) mit Titel, Beschreibung und **Teileliste** (Name, Kategorie, Farbe, Preis, Shop-Link; keine Fotos der einzelnen Teile) in die Gruppe. Mitglieder vergeben **1 bis 5 Sterne** (Durchschnitt und Anzahl stehen am Beitrag) und schreiben **Kommentare**. Wer die Gruppe angelegt hat, erzeugt neue Codes, entfernt Mitglieder, löscht fremde Beiträge und Kommentare oder die ganze Gruppe; alle anderen können austreten. Sichtbar ist alles nur für Mitglieder (Zugriffsregeln in `supabase/schema.sql`). |
 | **Haptisches Feedback** | Auf Handy und Tablet: leichtes Tippen bei Bedienelementen und Auswahl, Muster bei Speichern (Erfolg), Löschen (Warnung) und Fehlern. Android über die Vibration API, iPhone (Safari ab 17.4) über einen unsichtbaren Schalter. Ein- und ausschaltbar unter „Mehr“, am Desktop nicht vorhanden. |
 | **Offline und installierbar (PWA)** | Läuft nach dem ersten Laden auch ohne Netz. Auf dem iPhone über Teilen → „Zum Home-Bildschirm“ als eigene App, dann räumt Safari die Daten nicht mehr nach Tagen ab. Die Fußzeile zeigt, wann das letzte Backup war, und nach 30 Tagen erinnert ein Hinweis. Das Teilen-Ziel („An Outfit-Planner senden“) gibt es auf dem iPhone nicht. |
 | **Rückmeldung** | Am Ende der Seite steht „Fehler gefunden oder eine Idee?“ mit dem Knopf „Rückmeldung geben“. Der Dialog fragt nach Art (Fehler oder Wunsch), Titel und Beschreibung. „Auf GitHub öffnen“ öffnet in einem neuen Tab die Seite „Neues Issue“ dieses Projekts, mit Titel, Text und passendem Label schon ausgefüllt; abgeschickt wird dort mit dem eigenen GitHub-Konto. Auf Wunsch hängt die App Version, Anzeigeart, Fenstergröße und Gerät an (Häkchen abwählbar). „Text kopieren“ legt den Text in die Zwischenablage, falls er für GitHub zu lang ist oder du ihn anderswo schicken willst. Bis zum Klick verlässt nichts die App. Issues sind öffentlich: keine privaten Daten oder Fotos eintragen (der Dialog weist darauf hin). |
@@ -66,7 +67,7 @@ Zeigt die Seite noch eine alte Version, hilft ein harter Reload (`Strg/Cmd + Shi
 
 **Selbstheilung bei Mischstand:** Stammt die Startseite aus einer alten und ein Modul aus einer neuen Version (das kann nach einem unterbrochenen Update passieren), erkennt `js/guard.js` das beim Start: Die Versionsnummer im `<meta name="app-version">` der Seite wird mit `VERSION` aus `js/version.js` verglichen. Bei Abweichung lädt die App `index.html` am Zwischenspeicher vorbei neu und startet einmal neu, höchstens einmal pro Minute, damit es keine Schleife gibt. Die Daten bleiben dabei unberührt.
 
-**Update von älteren Versionen:** Der Test `tests/e2e/upgrade.mjs` holt echte alte Versionen (1.15.15, 1.19.0 und 1.20.0) aus dem Git-Verlauf, lässt sie im selben Browserprofil mit einem Bestand im alten Format und einer (nachgestellten) Google-Sicherung laufen und aktualisiert dann auf den aktuellen Stand, einmal über den Knopf „Aktualisieren“ und einmal durch normales Neuladen. Geprüft wird, dass nichts verloren geht, alle Seiten mit den alten Daten richtig rechnen, jede Seite offline startet, die Google-Sicherung weiterläuft und ein altes Backup lesbar bleibt. Die Ausgangsversionen kommen aus dem Verlauf, deshalb checkt die CI mit `fetch-depth: 0` aus.
+**Update von älteren Versionen:** Der Test `tests/e2e/upgrade.mjs` holt echte alte Versionen (1.15.15, 1.19.0 und 1.20.0) aus dem Git-Verlauf, lässt sie im selben Browserprofil mit einem Bestand im alten Format und einer (nachgestellten) Google-Sicherung laufen und aktualisiert dann auf den aktuellen Stand, einmal über den Knopf „Aktualisieren“ und einmal durch normales Neuladen. Geprüft wird, dass nichts verloren geht, alle Seiten mit den alten Daten richtig rechnen, jede Seite offline startet, eine alte Google-Anmeldung sauber aufgelöst wird (Hinweis, keine Anfragen mehr an Google) und ein altes Backup lesbar bleibt. Die Ausgangsversionen kommen aus dem Verlauf, deshalb checkt die CI mit `fetch-depth: 0` aus.
 
 **Notbremse beim Start:** Direkt nach einem Update liefert die Safari-Engine beim Neuladen manchmal noch einzelne alte Module aus ihrem Arbeitsspeicher zur neuen Seite; eine alte `main.js` kennt `guard.js` nicht, die App startet dann nicht, bis man ein zweites Mal lädt. Das kleine klassische Skript `js/recover.js` läuft vor den Modulen und lädt die Seite in diesem Fall von selbst neu (bei einem Skriptfehler vor dem Start, oder wenn die App 10 Sekunden nach dem Laden noch nicht bereit ist), höchstens zweimal pro Minute und pro Tab. Der Test `tests/e2e/recover.mjs` prüft das samt Schutz vor Schleifen.
 
@@ -95,7 +96,7 @@ Die App besteht nur aus statischen Dateien und braucht keinen eigenen Server. F�
 │   ├── model.js            Speicherformat 2: Änderungsliste, Zerlegen und Zusammensetzen (reine Logik)
 │   ├── thumbs.js           Vorschaubilder im Hintergrund erzeugen und speichern
 │   ├── shopdata.js         Daten aus dem Hilfsdienst prüfen, Kategorie und Farbe erkennen (reine Logik)
-│   ├── config.js           Adresse des Hilfsdienstes (leer = Funktion aus)
+│   ├── config.js           Adressen von Hilfsdienst und Supabase (leer = Funktion aus)
 │   ├── linkfetch.js        Produktdaten und Bild über den Hilfsdienst holen
 │   ├── stylist.js          Regel-Stylist: Outfit-Vorschläge nach Wetter, Farben, Tags (reine Logik)
 │   ├── packing.js          Packliste / Kapselgarderobe (reine Logik)
@@ -116,8 +117,10 @@ Die App besteht nur aus statischen Dateien und braucht keinen eigenen Server. F�
 │   ├── rotation.js         Drehen und Positionieren (Griff, Regler)
 │   ├── gestures.js         Zwei-Finger-Geste (Touch)
 │   ├── haptics.js          Haptisches Feedback (Android, iPhone)
-│   ├── cloud.js            Google-Sicherung (Abgleich mit Google Drive, Anmeldung)
-│   ├── cloudauth.js        Bausteine der Anmeldung (PKCE, Adressen)
+│   ├── cloud.js            Konto (Anmelden, Registrieren, Passwort, Konto löschen) und Abgleich des Schranks
+│   ├── supa.js             kleiner Supabase-Client ohne Bibliothek (Anmeldung, Datenbank, Dateien)
+│   ├── supamodel.js        Prüfen und Übersetzen für Konto und Gruppen (reine Logik, getestet)
+│   ├── groups.js           Seite „Gruppen“: Beiträge, Sterne, Kommentare, Mitglieder, Outfit teilen
 │   ├── syncmerge.js        Zusammenführen zweier Stände
 │   ├── exchange.js         Backup, Wiederherstellen
 │   ├── share.js            Outfit als Bild zeichnen, speichern und teilen
@@ -153,11 +156,14 @@ Die App besteht nur aus statischen Dateien und braucht keinen eigenen Server. F�
 │   ├── feedback.js         Rückmeldung: baut die Adresse für das vorausgefüllte GitHub-Issue (reine Logik, getestet)
 │   ├── feedbackdlg.js      Dialog „Fehler oder Anregung“ (Eingaben prüfen, GitHub öffnen, Text kopieren)
 │   └── fallback.js         Hinweis, falls die App nicht startet (z. B. per file://)
+├── supabase/
+│   ├── schema.sql          Tabellen, Zugriffsregeln und Speicher für Konto und Gruppen
+│   └── ANLEITUNG.md        Supabase einrichten
 ├── assets/
 │   └── icons/              App-Icons (auch maskierbar und für den iPhone-Home-Bildschirm)
 ├── tests/
 │   ├── unit/               Unit-Tests (node:test), darunter Kontrast- und Token-Prüfung
-│   └── e2e/                End-to-End-Tests (Playwright): Hinzufügen/Wunschliste, Dunkelmodus/Rückgängig, Bild- und Shop-Link, Outfit-Fitter, Doppeltipp, Update-Hinweis, Bewegung und Touch-Verhalten, Offline und Installation, Kalender, Suche und Mehrfach-Upload, Update von alten Versionen mit Daten (`upgrade.mjs`), Notbremse beim Start (`recover.mjs`), Rückmeldung (`feedback.mjs`), Sicherheit
+│   └── e2e/                End-to-End-Tests (Playwright): Hinzufügen/Wunschliste, Dunkelmodus/Rückgängig, Bild- und Shop-Link, Outfit-Fitter, Doppeltipp, Update-Hinweis, Bewegung und Touch-Verhalten, Offline und Installation, Kalender, Suche und Mehrfach-Upload, Update von alten Versionen mit Daten (`upgrade.mjs`), Notbremse beim Start (`recover.mjs`), Rückmeldung (`feedback.mjs`), Konto und Abgleich (`cloud.mjs`) und Gruppen (`groups.mjs`) gegen ein nachgestelltes Supabase, Sicherheit
 ├── .github/workflows/      Continuous Integration
 ├── package.json
 └── tsconfig.json           strikte Typprüfung per JSDoc
@@ -165,11 +171,12 @@ Die App besteht nur aus statischen Dateien und braucht keinen eigenen Server. F�
 
 ## Datenschutz und Sicherheit
 
-- **Lokale Datenhaltung:** Alles liegt in IndexedDB deines Browsers. Es gibt keinen Server und kein Konto. Jedes Gerät hat einen eigenen Kleiderschrank, zum Umziehen dienen Backup und Wiederherstellen.
+- **Lokale Datenhaltung:** Alles liegt in IndexedDB deines Browsers. Ohne Konto verlässt nichts das Gerät, jedes Gerät hat einen eigenen Kleiderschrank, zum Umziehen dienen Backup und Wiederherstellen.
+- **Konto (freiwillig, Supabase):** Mit Konto liegt eine Kopie des Schranks im privaten Speicher deines Kontos; Gruppen sehen nur, was du ausdrücklich teilst (Bild und Teileliste eines Outfits), dazu deinen Namen. Jede Tabelle hat Zugriffsregeln (Row Level Security), ein Test prüft das Schema. Konto löschen entfernt alles auf dem Server. Details: [supabase/ANLEITUNG.md](supabase/ANLEITUNG.md).
 - **Strikte Content-Security-Policy:** kein `unsafe-inline`, kein `unsafe-eval`, feste Liste erlaubter Verbindungen. Ein Test erzwingt sie.
-- **Nur zwei Einstellungen in `localStorage`:** die Wahl von Design und Bühne (damit sie vor dem ersten Zeichnen bereitsteht). Alles andere liegt in IndexedDB.
+- **Wenig in `localStorage`:** die Wahl von Design und Bühne (damit sie vor dem ersten Zeichnen bereitsteht) und, mit Konto, der Auffrisch-Schlüssel der Anmeldung samt Name und Adresse sowie der Abgleichstand. Das Zugriffstoken liegt nur im Arbeitsspeicher. Alles andere liegt in IndexedDB.
 - **Eingabeprüfung:** Links werden validiert (nur `http(s)`, keine Zugangsdaten, keine privaten oder lokalen Adressen). Texte, Preise, Bilder und Backup-Dateien werden bereinigt: Ein Backup wird nur mit eingebetteten Bildern gelesen (keine Adressen, kein SVG), Größe und Menge sind begrenzt, ungültige oder doppelte Teile werden übersprungen und gemeldet. Bilder über 25 MB werden abgelehnt.
-- **Kein Backend:** Es gibt keinen Server, der angegriffen werden könnte.
+- **Kein eigener Server:** Die App selbst ist statisch. Konto und Gruppen laufen über Supabase mit dem öffentlichen anon-Schlüssel; was er darf, bestimmen allein die Regeln in `supabase/schema.sql`.
 - **Kein fremder Code:** Die App lädt keine Skripte von fremden Servern und nutzt kein `eval` (strenge Content-Security-Policy, Rahmen sind nicht erlaubt).
 - **Lieferkette:** GitHub-Actions auf festen Commits, Lockfile mit Prüfsummen, Dependabot, CodeQL und `npm audit`.
 

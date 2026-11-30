@@ -10,7 +10,8 @@ import { DATA, IMG, offset } from './fixtures.mjs';
 // Update von der letzten 1.15.x-Version auf den aktuellen Stand, mit echten Daten: Die alte Version kommt aus dem Git-Verlauf und läuft in
 // derselben Browser-Umgebung (gleicher Ursprung, gleiche IndexedDB, gleicher Service Worker), dann wird wie bei der Person aktualisiert.
 // Dieser Test gilt für Updates auf 2.0.x. Sind alle Geräte auf 2.x, kann er auf neuere Ausgangsversionen umgestellt werden.
-// Geprüft: nichts geht verloren, alle Seiten rechnen mit den alten Daten richtig, Offline-Start jeder Seite, Google-Sicherung läuft weiter.
+// Geprüft: nichts geht verloren, alle Seiten rechnen mit den alten Daten richtig, Offline-Start jeder Seite, und wer mit der alten Version bei Google angemeldet war,
+// wird beim Update sauber abgemeldet (Hinweis, Schlüssel gelöscht, keine Anfragen mehr an Google; die Google-Sicherung gibt es ab 2.2 nicht mehr).
 const PORT = 8766, ORIGIN = `http://localhost:${PORT}`, BASE = `${ORIGIN}/index.html`;
 const WORKER = 'https://anprobe.chris-wittenbecher.workers.dev';   // wie in js/config.js (die echten Adressen werden nachgestellt)
 // Ausgangsversionen: die letzte vor 2.0 und die Etappen 4 und 5 (Merge von Pull Request 45, 50 und 51)
@@ -267,44 +268,24 @@ async function useNew(p, before, label) {
 // =====================================================================================================================
 try {
   if (only('A')) {
-    console.log('--- A: Desktop, „Nach Update suchen“, mit Google-Sicherung');
+    console.log('--- A: Desktop, „Nach Update suchen“, vorher mit Google-Sicherung (gibt es ab 2.2 nicht mehr)');
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'allow', acceptDownloads: true });
     let { p, g, before } = await startOld(ctx, { google: GOOGLE, from: '1.15.15' });
-    const uploadsBefore = fake.uploads;
     await update(p, 'button');
+    const googleCalls = fake.calls.length;
+    if (GOOGLE) ok(await wait(() => p.locator('.toast', { hasText: 'Google-Sicherung gibt es nicht mehr' }).count().then(n => n > 0), 8000), 'A: Hinweis, dass es die Google-Sicherung nicht mehr gibt');
     await verifyOldData(p, before, 'A');
     if (GOOGLE) {
-      ok(await wait(() => p.evaluate(() => document.getElementById('cloudBtn').hasAttribute('data-on') && !document.getElementById('cloudAvatar').hidden)), 'A: noch bei Google angemeldet, ohne neue Anmeldung');
+      ok(await p.evaluate(() => localStorage.getItem('anprobe-cloud') === null && !document.getElementById('cloudBtn').hasAttribute('data-on')), 'A: der alte Google-Schlüssel ist gelöscht, niemand ist mehr angemeldet');
       ok(!await p.evaluate(() => document.getElementById('cloudConflict').open), 'A: keine Rückfrage zu einem Konflikt');
       await p.waitForTimeout(1500);
-      ok(remote().items.length === N_ITEMS && remote().items.map(i => i.id).sort().join() === before.items.map(i => i.id).sort().join(), 'A: Google Drive hat weiter alle alten Teile (' + remote().items.length + ')');
+      ok(fake.calls.length === googleCalls, 'A: nach dem Update geht keine Anfrage mehr an Google');
     } else console.log('INFO  Safari-Engine: Google-Teile dieses Tests übersprungen (siehe Kommentar oben)');
     ok(g.errors.length === 0, 'A: keine Skriptfehler beim Update ' + g.errors.join(' | '));
     ok((await p.evaluate(() => window.__csp)).length === 0, 'A: keine CSP-Verstöße');
     ({ p, g } = await settle(ctx, p, 'A'));
-    if (GOOGLE) ok(await wait(() => p.evaluate(() => document.getElementById('cloudBtn').hasAttribute('data-on'))), 'A: nach dem Neuöffnen weiter bei Google angemeldet');
 
-    const final = await useNew(p, before, 'A');
-    if (GOOGLE) {
-      ok(await wait(async () => remote()?.items.length === N_ITEMS + 3, 45000), 'A: neue Teile landen von selbst in Google Drive (' + remote()?.items.length + ')');
-      ok(fake.uploads > uploadsBefore, 'A: es wurde wirklich hochgeladen');
-    }
-
-    if (GOOGLE) {
-      console.log('--- A: neues Gerät holt alles aus Google Drive');
-      const ctxB = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'allow', acceptDownloads: true });
-      const B = await setup(ctxB, { patchPage: false });
-      await B.p.goto(BASE); await ready(B.p);
-      ok(await cards(B.p) === 0 && await txt(B.p, '#ver') === NEW, 'B: neue Installation startet leer');
-      await login(B.p);
-      ok(await wait(async () => await cards(B.p) === N_ITEMS + 3, 30000), 'B: holt alle ' + (N_ITEMS + 3) + ' Teile (alte und neue) von Google');
-      const fromB = await exportJson(B.p);
-      ok(!sameData({ ...final, board: [] }, { ...fromB, board: [] }), 'B: Teile, Outfits, Einträge und Pläne sind gleich ' + sameData({ ...final, board: [] }, { ...fromB, board: [] }));
-      ok(await wait(async () => { await goTab(B.p, 'auswertung'); return await txt(B.p, '#kWorn') === '3 von 10'; }, 8000), 'B: Auswertung zeigt dieselben Zahlen (' + await txt(B.p, '#kWorn') + ')');
-      ok(B.errors.length === 0, 'B: keine Skriptfehler ' + B.errors.join(' | '));
-      await ctxB.close();
-
-    }
+    await useNew(p, before, 'A');
 
     console.log('--- A: Offline-Start jeder Seite');
     await reload(p); await ready(p);
@@ -326,7 +307,6 @@ try {
     await p.waitForFunction(n => document.querySelectorAll('#grid .card').length === n, N_ITEMS + 4);
     ok(await persisted(p, N_ITEMS + 4, N_WEARS), 'offline: Hinzufügen funktioniert und wird gespeichert');
     await ctx.setOffline(false);
-    if (GOOGLE) ok(await wait(async () => remote()?.items.some(i => i.name === offlineName), 60000), 'wieder online: die Änderung von offline wird nachgeholt und gesichert');
     ok(g.errors.length === 0, 'A: keine Skriptfehler im ganzen Lauf ' + g.errors.join(' | '));
     ok((await p.evaluate(() => window.__csp)).length === 0, 'A: keine CSP-Verstöße im ganzen Lauf');
     await ctx.close();

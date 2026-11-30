@@ -1,3 +1,4 @@
+// Nur noch für den Update-Test (tests/e2e/upgrade.mjs): Ältere Versionen bis 2.1 sicherten in Google Drive; geprüft wird, dass das Update sie sauber davon löst.
 import { createHash } from 'node:crypto';
 
 /**

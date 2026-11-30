@@ -1,13 +1,17 @@
 // @ts-nocheck
 import { $ } from './core.js';
 import { haptic } from './haptics.js';
+import { enabled as groupsOn } from './supa.js';
 import { TITLE, VIEWS, hashOf, nextTab, viewOf } from './views.js';
 
 // Bereiche der App als Reiter. Der Schrank hat keine Adresse, die anderen Bereiche stehen im Adressteil (#vorschlaege).
 // Jeder Wechsel legt einen Verlaufseintrag an, damit „Zurück“ zum vorigen Bereich führt. Die Dialoge (sheet.js) legen eigene
 // Einträge mit gleicher Adresse an; beim Zurück bleibt der Bereich dann derselbe, nur der Dialog schließt.
-const HEAD = { schrank: 'outfitTitle', vorschlaege: 'sugTitle', auswertung: 'statTitle' };
-let current = viewOf(location.hash);
+const HEAD = { schrank: 'outfitTitle', vorschlaege: 'sugTitle', auswertung: 'statTitle', gruppen: 'grpTitle' };
+/** Bereiche, die es gerade gibt: „Gruppen“ nur mit eingerichtetem Konto (Supabase). */
+const shown = () => VIEWS.filter(v => v !== 'gruppen' || groupsOn);
+const usable = v => (shown().includes(v) ? v : 'schrank');
+let current = usable(viewOf(location.hash));
 
 export const currentView = () => current;
 
@@ -26,7 +30,7 @@ function apply(view){
 
 /** Wechselt den Bereich. Mit focus springt der Fokus auf die Überschrift des Bereichs (für Wechsel, die nicht vom Reiter kommen). */
 export function go(view, {focus = false} = {}){
-  if(!VIEWS.includes(view)) return;
+  if(!shown().includes(view)) return;
   if(view !== current){
     try{ history.pushState({anprobeView:view}, '', location.pathname + location.search + hashOf(view)); }catch(e){ /* ohne Verlauf wechselt nur die Ansicht */ }
     apply(view);
@@ -49,9 +53,9 @@ function focusHead(view){
 for(const tab of document.querySelectorAll('#tabs [role="tab"]')) tab.addEventListener('click', () => { haptic('select'); go(tab.dataset.view); });
 $('tabs').addEventListener('keydown', e => {
   const tab = e.target.closest?.('[role="tab"]'); if(!tab || e.altKey || e.ctrlKey || e.metaKey) return;
-  const next = nextTab(VIEWS, tab.dataset.view, e.key); if(!next) return;
+  const next = nextTab(shown(), tab.dataset.view, e.key); if(!next) return;
   e.preventDefault(); go(next); $('tab-' + next).focus();
 });
-addEventListener('popstate', () => { const v = viewOf(location.hash); if(v !== current) apply(v); });
+addEventListener('popstate', () => { const v = usable(viewOf(location.hash)); if(v !== current) apply(v); });
 
 apply(current);
