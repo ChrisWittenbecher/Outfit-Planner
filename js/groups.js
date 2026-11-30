@@ -192,7 +192,7 @@ function paintSide() {
   $('grpLeave').textContent = isOwner() ? 'Gruppe löschen' : 'Gruppe verlassen';
   $('grpMembers').replaceChildren(...view.members.map(m => {
     const li = el('li'), name = cleanLine(m.profiles?.name, LIMITS.name) || 'Unbekannt';
-    li.append(el('span', '', name + (m.user_id === g.owner ? ' (Gründer)' : '') + (m.user_id === me() ? ' – du' : '')));
+    li.append(el('span', '', name + (m.user_id === g.owner ? ' (Admin)' : '') + (m.user_id === me() ? ' – du' : '')));
     if (isOwner() && m.user_id !== me()) {
       const b = button('Entfernen', () => kick(m, name)); b.setAttribute('aria-label', name + ' aus der Gruppe entfernen'); li.append(b);
     }

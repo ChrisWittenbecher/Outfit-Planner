@@ -38,7 +38,7 @@ try {
   ok(await wait(() => a.textContent('#grpName').then(t => t === 'Freundinnen 3')), 'Name erscheint (ohne spitze Klammern)');
   const code = fake.groups[0].code;
   ok((await a.textContent('#grpCode')) === code.slice(0, 4) + '-' + code.slice(4), 'Einladungscode steht lesbar in der Seitenleiste');
-  ok((await a.textContent('#grpCount')) === '1 Mitglied' && /Gründer/.test(await a.textContent('#grpMembers')), 'Mitgliederliste nennt die Gründerin');
+  ok((await a.textContent('#grpCount')) === '1 Mitglied' && /Erika \(Admin\)/.test(await a.textContent('#grpMembers')), 'Mitgliederliste nennt Erika als Admin');
   ok(/Noch keine Outfits/.test(await a.textContent('#grpFeed')), 'leere Gruppe lädt zum ersten Beitrag ein');
 
   console.log('--- Outfit teilen');
