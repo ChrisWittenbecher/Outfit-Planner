@@ -12,7 +12,7 @@ fake.addUser('erika@example.org', 'geheim-123', 'Erika');
 fake.addUser('max@example.org', 'geheim-456', 'Max');
 const ready = p => p.waitForSelector('html[data-ready]', { state: 'attached' });
 const toast = (p, text) => wait(() => p.locator('.toast', { hasText: text }).count().then(n => n > 0), 8000);
-const ask = async (p, value) => { await p.waitForFunction(() => document.getElementById('uiDlg').open); await p.fill('#uiInput', value); await p.click('#uiOk'); };
+const ask = async (p, value) => { await p.waitForFunction(() => document.getElementById('uiDlg').open); await p.fill('#uiInput', value); await p.click('#uiOk'); await p.waitForFunction(() => !document.getElementById('uiDlg').open); };   // erst weiter, wenn der Dialog ganz zu ist (solange er offen ist, nimmt die Seite keine Klicks an)
 async function login(p, mail, pass) {
   await p.waitForFunction(() => document.getElementById('authDlg').open);
   await p.fill('#authMail', mail); await p.fill('#authPass', pass); await p.click('#authOk');

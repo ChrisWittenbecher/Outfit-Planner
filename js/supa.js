@@ -29,7 +29,7 @@ async function call(path, { method = 'GET', body, headers = {}, auth = true, raw
   const h = { apikey: SUPABASE_ANON_KEY, ...headers };
   if (auth) h.authorization = 'Bearer ' + await token();
   else h.authorization = 'Bearer ' + SUPABASE_ANON_KEY;
-  if (body !== undefined && !(body instanceof Blob) && typeof body !== 'string') { h['content-type'] = 'application/json'; body = JSON.stringify(body); }
+  if (body !== undefined && typeof body !== 'string' && !(body instanceof Blob) && !(body instanceof ArrayBuffer)) { h['content-type'] = 'application/json'; body = JSON.stringify(body); }
   let r;
   try { r = await fetch(SUPABASE_URL + path, { method, headers: h, body, credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' }); }
   catch { throw fail('offline'); }
@@ -98,8 +98,9 @@ export const rpc = (fn, args = {}) => call('/rest/v1/rpc/' + fn, { method: 'POST
 
 // ---- Dateien ----
 const enc = p => p.split('/').map(encodeURIComponent).join('/');
-export const upload = (bucket, path, blob, { upsert = false, type } = {}) =>
-  call(`/storage/v1/object/${bucket}/${enc(path)}`, { method: 'POST', body: blob, headers: { 'content-type': type || blob.type || 'application/octet-stream', 'x-upsert': String(upsert), 'cache-control': 'no-cache' } });
+// Als ArrayBuffer senden: gleichwertig für den Server, und so lässt sich der Inhalt auch in der Safari-Engine der Tests mitlesen
+export const upload = async (bucket, path, blob, { upsert = false, type } = {}) =>
+  call(`/storage/v1/object/${bucket}/${enc(path)}`, { method: 'POST', body: await blob.arrayBuffer(), headers: { 'content-type': type || blob.type || 'application/octet-stream', 'x-upsert': String(upsert), 'cache-control': 'no-cache' } });
 export const download = (bucket, path) => call(`/storage/v1/object/authenticated/${bucket}/${enc(path)}`, { raw: true });
 /** Angaben zu einer Datei (eTag, Größe) oder null, wenn es sie nicht gibt. */
 export async function info(bucket, path) {
