@@ -36,7 +36,7 @@ try {
     const view = () => p.evaluate(() => document.documentElement.dataset.view);
     const hash = () => p.evaluate(() => location.hash);
     const panels = () => p.evaluate(() => ({ s: !document.getElementById('view-schrank').hidden, v: !document.getElementById('view-vorschlaege').hidden }));
-    const sel = () => p.evaluate(() => [...document.querySelectorAll('#tabs [role=tab]')].map(t => t.getAttribute('aria-selected') + ':' + t.tabIndex));
+    const sel = () => p.evaluate(() => [...document.querySelectorAll('#tabs [role=tab]:not([hidden])')].map(t => t.getAttribute('aria-selected') + ':' + t.tabIndex));
     const shown = async () => { await p.waitForFunction(() => !document.getElementById('view-vorschlaege').hidden); };
 
     console.log('--- Start im Schrank');
@@ -193,7 +193,7 @@ try {
     if (mobile) {
       const m = await p.evaluate(() => {
         const bar = document.getElementById('tabs').getBoundingClientRect(), vh = innerHeight;
-        const tabs = [...document.querySelectorAll('#tabs .tab')].map(t => { const r = t.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), icon: getComputedStyle(t.querySelector('svg')).display }; });
+        const tabs = [...document.querySelectorAll('#tabs .tab:not([hidden])')].map(t => { const r = t.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), icon: getComputedStyle(t.querySelector('svg')).display }; });
         return { bottom: Math.round(bar.bottom), vh, top: Math.round(bar.top), tabs, scrollX: document.documentElement.scrollWidth > innerWidth, fab: getComputedStyle(document.getElementById('fab')).display };
       });
       ok(m.bottom === m.vh && m.top < m.vh - 50, 'Leiste klebt unten (' + m.top + '–' + m.bottom + ' von ' + m.vh + ')');

@@ -7,7 +7,11 @@
 export const WORKER_URL = 'https://anprobe.chris-wittenbecher.workers.dev';
 
 /**
- * Client-ID der Google-Anmeldung (öffentlich, kein Geheimnis). Anleitung: worker/GOOGLE.md
- * Leer lassen, solange nichts eingerichtet ist: Dann bleibt „Google-Sicherung“ ausgeblendet.
+ * Supabase-Projekt für Konto, Sicherung und Gruppen (Anleitung: supabase/ANLEITUNG.md).
+ * SUPABASE_URL ist die Projekt-Adresse ohne Schrägstrich am Ende, z. B. https://abcdefghijklmnop.supabase.co
+ * SUPABASE_ANON_KEY ist der öffentliche „anon“-Schlüssel (kein Geheimnis: Was er darf, regeln die Zugriffsregeln in supabase/schema.sql).
+ * Leer lassen, solange nichts eingerichtet ist: Dann bleiben Anmelden und Gruppen ausgeblendet, die App läuft wie gewohnt nur auf dem Gerät.
+ * Dieselbe Adresse muss in index.html bei connect-src stehen (ein Test prüft das).
  */
-export const GOOGLE_CLIENT_ID = '565133908347-sr6cst0tv1uscfijbkqebhifgf4j7c8v.apps.googleusercontent.com';
+export const SUPABASE_URL = '';
+export const SUPABASE_ANON_KEY = '';

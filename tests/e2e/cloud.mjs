@@ -1,166 +1,149 @@
 import { addItem, checker, engine, launch, startServer } from './helpers.mjs';
-import { fakeGoogle } from './fakegoogle.mjs';
+import { fakeSupabase } from './fakesupabase.mjs';
 
-const PORT = 8749, ORIGIN = `http://localhost:${PORT}`, W = 'https://anprobe.test.workers.dev', G = 'https://www.googleapis.com';
+// Konto (Supabase): ohne Einrichtung, Registrieren mit Bestätigungsmail, Abgleich zwischen zwei Geräten, Konflikt, Passwort vergessen,
+// Abmelden, Konto löschen und der Abschied von der früheren Google-Sicherung.
+const PORT = 8749, ORIGIN = `http://localhost:${PORT}`, SB = 'https://testprojekt.supabase.co';
 const { ok, state: result } = checker();
 const server = await startServer(PORT);
 const browser = await launch();
 const wait = async (cond, ms = 25000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await cond()) return true; await new Promise(r => setTimeout(r, 100)); } return false; };
 
-const { fake, setup } = fakeGoogle({ ORIGIN, W, ok });
-const names = text => JSON.parse(text).items.map(i => i.name).sort();
-const remoteNames = () => { const f = [...fake.files.values()][0]; return f ? names(f.text) : null; };
+const { fake, setup } = fakeSupabase({ ORIGIN, SB, ok });
+const backup = email => { const u = fake.users.get(email); const f = u && fake.files.get('backups/' + u.id + '/data.json'); return f ? JSON.parse(f.body.toString()) : null; };
+const remoteNames = email => backup(email)?.items.map(i => i.name).sort().join() ?? null;
 const cards = p => p.locator('#grid .card').count();
 const menuOpen = p => p.waitForFunction(() => document.getElementById('acctMenu').matches(':popover-open'));
-const login = async p => { await p.click('#cloudBtn'); await menuOpen(p); await p.click('#cloudIn'); };   // abgemeldet öffnet der Knopf das Menü, dort geht es zu Google
-const signIn = async p => { await login(p); await p.waitForSelector('html[data-ready]', { state: 'attached' }); };
+const ready = p => p.waitForSelector('html[data-ready]', { state: 'attached' });
+const openLogin = async p => { await p.click('#cloudBtn'); await menuOpen(p); await p.click('#cloudIn'); await p.waitForFunction(() => document.getElementById('authDlg').open); };
+const toast = (p, text) => wait(() => p.locator('.toast', { hasText: text }).count().then(n => n > 0), 8000);
+async function signIn(p, mail, pass) {
+  await openLogin(p);
+  await p.fill('#authMail', mail); await p.fill('#authPass', pass); await p.click('#authOk');
+}
 
 try {
-  console.log('--- ohne Google-Einrichtung');
+  console.log('--- ohne Einrichtung');
   let ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-  let { p } = await setup(ctx, { clientId: '' });
-  await p.goto(`${ORIGIN}/index.html`); await p.waitForSelector('html[data-ready]', { state: 'attached' });
-  ok(await p.evaluate(() => !document.getElementById('cloudBtn').hidden && document.getElementById('acctMenu').matches(':popover-open') === false), 'ohne Client-ID bleibt der Konto-Knopf für das Backup sichtbar');
-  ok((await p.textContent('#cloudBtn')).trim() === 'Backup', 'ohne Client-ID heißt der Knopf „Backup“');
+  let { p } = await setup(ctx, { configured: false });
+  await p.addInitScript(() => { if (!sessionStorage.getItem('x')) { sessionStorage.setItem('x', '1'); localStorage.setItem('anprobe-cloud', JSON.stringify({ rt: '1//alter-google-schluessel', name: 'Erika' })); } });
+  await p.goto(`${ORIGIN}/index.html`); await ready(p);
+  ok((await p.textContent('#cloudBtn')).trim() === 'Backup', 'ohne Supabase heißt der Knopf „Backup“');
+  ok(await p.locator('#tab-gruppen').isHidden(), 'ohne Supabase kein Reiter „Gruppen“');
   await p.click('#cloudBtn'); await menuOpen(p);
-  ok(await p.locator('#exp').isVisible() && await p.locator('#imp').isVisible(), 'Backup und Wiederherstellen liegen im Konto-Menü');
-  ok(await p.locator('#cloudIn').isHidden() && await p.locator('#cloudOut').isHidden() && await p.locator('#cloudWho').isHidden(), 'ohne Client-ID kein Google im Menü');
+  ok(await p.locator('#exp').isVisible() && await p.locator('#imp').isVisible() && await p.locator('#cloudIn').isHidden(), 'Menü bietet nur Backup und Wiederherstellen');
+  ok(await toast(p, 'Google-Sicherung gibt es nicht mehr'), 'frühere Google-Nutzer bekommen einmal einen Hinweis');
+  ok(await p.evaluate(() => localStorage.getItem('anprobe-cloud')) === null, 'und der alte Google-Schlüssel ist gelöscht');
+  await p.goto(`${ORIGIN}/index.html#gruppen`); await ready(p);
+  ok(await p.evaluate(() => document.documentElement.dataset.view) === 'schrank', '#gruppen führt ohne Einrichtung zum Schrank');
   await ctx.close();
 
-  console.log('--- Gerät A: anmelden und sichern');
+  console.log('--- Gerät A: Konto anlegen mit Bestätigungsmail');
   const ctxA = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const A = await setup(ctxA); const a = A.p;
-  await a.goto(`${ORIGIN}/index.html`); await a.waitForSelector('html[data-ready]', { state: 'attached' });
-  await addItem(a, { trigger: '#addBtn', name: 'Shirt', cat: 'Oberteil' });
+  await a.goto(`${ORIGIN}/index.html`); await ready(a);
+  ok(await a.locator('#tab-gruppen').isVisible(), 'mit Supabase gibt es den Reiter „Gruppen“');
+  await addItem(a, { trigger: '#addBtn', name: 'Shirt', cat: 'Oberteil', price: '20' });
   await addItem(a, { trigger: '#addBtn', name: 'Hose', cat: 'Hose/Rock' });
-  ok(await a.evaluate(() => !document.getElementById('cloudBtn').hidden) && (await a.textContent('#cloudBtn')).trim() === 'Anmelden' && await a.getAttribute('#cloudBtn', 'aria-label') === 'Anmelden und Backup', 'Anmelde-Knopf oben rechts zeigt „Anmelden“');
-  ok(await a.evaluate(() => !document.getElementById('exp').checkVisibility() && !document.getElementById('imp').checkVisibility()), 'Backup und Wiederherstellen stehen nicht mehr in der Kopfzeile');
+  ok((await a.textContent('#cloudBtn')).trim() === 'Anmelden', 'Knopf oben rechts heißt „Anmelden“');
+  await openLogin(a);
+  ok(await a.locator('#authMail').isVisible() && await a.locator('#authPass').isVisible() && await a.locator('#authName').isHidden(), 'Anmelden fragt nach E-Mail und Passwort');
+  ok(await a.evaluate(() => document.activeElement.id) === 'authMail', 'der Fokus steht im E-Mail-Feld');
+  await a.click('#authToUp');
+  ok(await a.locator('#authName').isVisible() && (await a.textContent('#authOk')) === 'Konto anlegen', 'Umschalten auf „Konto anlegen“ zeigt das Namensfeld');
+  await a.fill('#authName', 'Erika'); await a.fill('#authMail', 'kein-mail'); await a.fill('#authPass', 'geheim-123'); await a.click('#authOk');
+  ok(/gültige E-Mail/.test(await a.textContent('#authMsg')), 'ungültige Adresse wird vor dem Senden bemerkt');
+  await a.fill('#authMail', 'erika@example.org'); await a.fill('#authPass', 'kurz'); await a.click('#authOk');
+  ok(/mindestens 8/.test(await a.textContent('#authMsg')), 'zu kurzes Passwort wird erklärt');
+  ok(!fake.calls.some(c => c.includes('/signup')), 'bis hierhin ging nichts an Supabase');
+  await a.fill('#authPass', 'geheim-123'); await a.click('#authOk');
+  ok(await wait(() => a.textContent('#authMsg').then(t => /Mail an erika@example.org/.test(t))), 'nach dem Registrieren: Hinweis auf die Bestätigungsmail');
+  ok(fake.mails.at(-1)?.redirect === `${ORIGIN}/index.html`, 'die Mail führt zurück in die App (' + fake.mails.at(-1)?.redirect + ')');
+  await a.click('#authClose');
+  ok(!(await a.evaluate(() => localStorage.getItem('anprobe-account'))), 'vor der Bestätigung ist niemand angemeldet');
+
+  await a.goto('about:blank'); await a.goto(`${ORIGIN}/index.html` + fake.link('erika@example.org', 'signup')); await ready(a);   // die Mail öffnet die App neu
+  ok(await toast(a, 'E-Mail bestätigt'), 'Link aus der Mail meldet an');
+  ok(!/access_token/.test(a.url()), 'die Schlüssel sind sofort aus der Adresszeile verschwunden');
+  ok(await wait(() => remoteNames('erika@example.org') === 'Hose,Shirt'), 'der Schrank liegt danach im Konto: ' + remoteNames('erika@example.org'));
+  const stored = await a.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
+  ok((await a.evaluate(() => JSON.parse(localStorage.getItem('anprobe-account')).rt)).startsWith('rt') && !/eyJhbGci/.test(stored), 'gespeichert ist nur der Auffrisch-Schlüssel, kein Zugriffstoken');
+  ok(await a.evaluate(() => document.getElementById('cloudBtn').hasAttribute('data-on')) && (await a.textContent('#cloudInit')) === 'E', 'Knopf zeigt den Anfangsbuchstaben');
   await a.click('#cloudBtn'); await menuOpen(a);
-  ok(await a.locator('#cloudIn').isVisible() && await a.locator('#exp').isVisible() && await a.locator('#imp').isVisible() && await a.locator('#cloudOut').isHidden(), 'abgemeldet: Menü bietet Anmelden, Backup und Wiederherstellen');
-  { const dl = a.waitForEvent('download'); await a.click('#exp');
-    ok(/^outfit-planner-backup-.*\.json$/.test((await dl).suggestedFilename()), '„Backup“ im Konto-Menü lädt die Datei');
-    ok(await a.waitForFunction(() => !document.getElementById('acctMenu').matches(':popover-open')).then(() => true), 'und schließt das Menü'); }
-  await a.waitForTimeout(300);
-  ok(/Google Drive/.test(await a.getAttribute('#cloudBtn', 'title')), 'Hinweis am Knopf erklärt die Sicherung in Google Drive');
-  await login(a);
-  ok(await wait(async () => remoteNames()?.join() === 'Hose,Shirt'), 'nach der Anmeldung liegen beide Teile in Google Drive: ' + remoteNames());
-  ok(!/code=|state=/.test(a.url()), 'Code und state sind aus der Adresszeile verschwunden');
-  ok(fake.calls.some(c => c === 'auth https://www.googleapis.com/auth/drive.appdata S256'), 'Anmeldung fragt nur das App-Ordner-Recht an, mit PKCE (S256)');
-  const stored = await a.evaluate(() => JSON.stringify({ l: { ...localStorage }, s: { ...sessionStorage } }));
-  ok(/RT-secret-123456/.test(stored) && !/AT-1|AT-2/.test(stored), 'nur der Auffrisch-Schlüssel wird gespeichert, kein Zugriffstoken');
-  ok(!/verifier/.test(await a.evaluate(() => JSON.stringify({ ...sessionStorage }))), 'Verifier ist nach der Rückkehr gelöscht');
-  ok(await wait(async () => await a.evaluate(() => document.getElementById('cloudBtn').hasAttribute('data-on') && !document.getElementById('cloudAvatar').hidden)), 'nach der Anmeldung zeigt der Knopf das Profilbild');
-  ok(await a.evaluate(() => getComputedStyle(document.getElementById('cloudBtn').querySelector('.acct-ico')).display === 'none'), 'das Anmelde-Symbol ist dann ausgeblendet');
-  ok(await a.getAttribute('#cloudAvatar', 'src') === 'https://lh3.googleusercontent.com/a/test=s96-c', 'Profilbild kommt von Google, auf 96 px gesetzt');
-  ok((await a.getAttribute('#cloudBtn', 'aria-label')) === 'Google-Konto: Erika Muster', 'Knopf nennt das Konto');
-  ok(fake.calls.some(c => c === 'about user(displayName,emailAddress,photoLink)'), 'Kontodaten werden mit dem App-Ordner-Recht geholt');
-  const box = await a.evaluate(() => { const r = id => document.getElementById(id).getBoundingClientRect(); const c = r('cloudBtn'); return { right: c.right, others: ['theme', 'addBtn'].map(i => r(i).right), top: c.top }; });
-  ok(box.others.every(x => x < box.right) && box.top < 80, 'der Knopf sitzt ganz rechts in der Kopfzeile ' + JSON.stringify(box));
-  await a.click('#cloudBtn'); await menuOpen(a);
-  ok(await a.textContent('#cloudName') === 'Erika Muster' && await a.textContent('#cloudMail') === 'erika@example.org', 'Menü nennt Name und Adresse des Google-Kontos');
-  await a.waitForTimeout(400);
-  const mpos = await a.evaluate(() => { const m = document.getElementById('acctMenu').getBoundingClientRect(), b = document.getElementById('cloudBtn').getBoundingClientRect(); return { dx: Math.abs(m.right - b.right), dy: m.top - b.bottom }; });
-  ok(mpos.dx < 4 && mpos.dy > 0 && mpos.dy < 20, 'das Menü klappt direkt unter dem Knopf auf ' + JSON.stringify(mpos));
-  ok(/Gesichert|Zuletzt|Änderungen|Noch nicht|Gleiche/.test(await a.textContent('#cloudState')), 'Menü zeigt den Sicherungsstand');
-  ok(await a.locator('#exp').isVisible() && await a.locator('#imp').isVisible() && await a.locator('#cloudOut').isVisible() && await a.locator('#cloudIn').isHidden(), 'angemeldet: Menü bietet Backup, Wiederherstellen und Abmelden');
-  await a.click('#cloudBtn');
-  ok(await a.waitForFunction(() => !document.getElementById('acctMenu').matches(':popover-open')).then(() => true), 'ein zweiter Klick auf den Knopf schließt das Menü');
-  await a.waitForTimeout(300); await a.click('#cloudBtn'); await menuOpen(a); await a.keyboard.press('Escape');
-  ok(await a.waitForFunction(() => !document.getElementById('acctMenu').matches(':popover-open')).then(() => true), 'Esc schließt das Menü');
-  await a.waitForTimeout(300); await a.click('#cloudBtn'); await menuOpen(a); await a.mouse.click(300, 600);
-  ok(await a.waitForFunction(() => !document.getElementById('acctMenu').matches(':popover-open')).then(() => true), 'Klick daneben schließt das Menü');
+  ok(await a.textContent('#cloudName') === 'Erika' && await a.textContent('#cloudMail') === 'erika@example.org', 'Menü nennt Name und Adresse');
+  ok(await a.locator('#cloudOut').isVisible() && await a.locator('#cloudDel').isVisible() && await a.locator('#cloudIn').isHidden(), 'angemeldet: Abmelden und Konto löschen');
+  await a.keyboard.press('Escape');
 
   console.log('--- Änderung wird automatisch gesichert');
-  await a.keyboard.press('Escape');
   await addItem(a, { trigger: '#addBtn', name: 'Mantel', cat: 'Jacke' });
-  ok(await wait(async () => remoteNames()?.join() === 'Hose,Mantel,Shirt', 30000), 'neues Teil landet von selbst in Google Drive (' + remoteNames() + ')');
+  ok(await wait(() => remoteNames('erika@example.org') === 'Hose,Mantel,Shirt', 30000), 'neues Teil landet von selbst im Konto');
 
-  console.log('--- Gerät B: neu anmelden und alles bekommen');
+  console.log('--- Gerät B: anmelden, falsches Passwort, dann alles bekommen');
   const ctxB = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const B = await setup(ctxB); const b = B.p;
-  await b.goto(`${ORIGIN}/index.html`); await b.waitForSelector('html[data-ready]', { state: 'attached' });
-  ok(await cards(b) === 0, 'Gerät B startet leer');
-  await login(b);
-  ok(await wait(async () => await cards(b) === 3), 'Gerät B holt drei Teile von Google (ohne Rückfrage)');
-  ok(await b.locator('#grid .card img').first().evaluate(i => i.complete && i.naturalWidth > 0), 'Bilder sind angekommen');
-
-  console.log('--- B ändert, A holt den Stand');
-  await b.keyboard.press('Escape');
-  await b.locator('#grid .card', { hasText: 'Hose' }).hover();
-  await b.locator('#grid .card', { hasText: 'Hose' }).locator('.acts button[aria-label="Löschen"]').click().catch(() => {});
-  const confirmBtn = b.locator('#uiOk'); if (await confirmBtn.isVisible().catch(() => false)) await confirmBtn.click();
-  ok(await wait(async () => remoteNames()?.join() === 'Mantel,Shirt', 30000), 'Löschen auf B erreicht Google Drive (' + remoteNames() + ')');
-  ok(await wait(async () => await cards(a) === 2, 45000), 'A holt den neuen Stand von selbst, ohne Knopf und ohne Rückfrage (A hat nichts geändert)');
+  await b.goto(`${ORIGIN}/index.html`); await ready(b);
+  await signIn(b, 'erika@example.org', 'falsch-falsch');
+  ok(await wait(() => b.textContent('#authMsg').then(t => /Passwort stimmen nicht/.test(t))), 'falsches Passwort wird verständlich gemeldet');
+  await b.fill('#authPass', 'geheim-123'); await b.press('#authPass', 'Enter');
+  ok(await wait(() => cards(b).then(n => n === 3)), 'Gerät B holt drei Teile aus dem Konto');
+  ok(await wait(() => b.evaluate(() => !document.getElementById('authDlg').open)), 'der Dialog schließt nach dem Anmelden');
 
   console.log('--- Konflikt: beide ändern');
-  await a.keyboard.press('Escape');
-  A.block.on = true;   // A kann gerade nicht sichern (z. B. kein Netz)
+  A.block.on = true;
   await addItem(a, { trigger: '#addBtn', name: 'Schal', cat: 'Accessoire' });
   await addItem(b, { trigger: '#addBtn', name: 'Mütze', cat: 'Accessoire' });
-  ok(await wait(async () => remoteNames()?.includes('Mütze'), 30000), 'B sichert zuerst');
+  ok(await wait(() => (remoteNames('erika@example.org') || '').includes('Mütze'), 30000), 'B sichert zuerst');
   A.block.on = false;
   ok(await wait(() => a.evaluate(() => document.getElementById('cloudConflict').open), 45000), 'A fragt nach, weil beide Seiten Änderungen haben');
-  ok(/zusammenführen/i.test(await a.textContent('#ccMerge')) && await a.locator('#ccRemote').isVisible() && await a.locator('#ccLocal').isVisible(), 'drei Möglichkeiten werden angeboten');
+  ok(/Konto/.test(await a.textContent('#cloudConflict')) && !/Google/.test(await a.textContent('#cloudConflict')), 'die Frage spricht vom Konto');
   await a.click('#ccMerge');
-  ok(await wait(async () => remoteNames()?.join() === 'Mantel,Mütze,Schal,Shirt'), 'zusammengeführt: nichts ging verloren (' + remoteNames() + ')');
-  ok(await wait(async () => await cards(a) === 4), 'A zeigt alle vier Teile');
+  ok(await wait(() => remoteNames('erika@example.org') === 'Hose,Mantel,Mütze,Schal,Shirt'), 'zusammengeführt: nichts ging verloren');
 
-  console.log('--- Sicherheit');
-  const before = fake.calls.filter(c => c === 'worker /auth/token').length;
-  await a.goto(`${ORIGIN}/index.html?code=CODE-0&state=gefaelscht`); await a.waitForSelector('html[data-ready]', { state: 'attached' });
-  ok(fake.calls.filter(c => c === 'worker /auth/token').length === before, 'gefälschte Rückkehr (falscher state) wird ignoriert');
-  ok(!/code=/.test(a.url()), 'und sofort aus der Adresszeile entfernt');
-  fake.refreshFails = true; await a.evaluate(() => { /* Zugriffstoken verfällt: neue Seite */ });
-  await a.reload(); await a.waitForSelector('html[data-ready]', { state: 'attached' });
-  ok(await wait(async () => !(await a.evaluate(() => localStorage.getItem('anprobe-cloud')))?.includes('RT-secret'), 8000), 'abgelaufene Anmeldung (invalid_grant) löscht den Schlüssel');
-  ok(await wait(() => a.locator('.toast', { hasText: 'Anmeldung ist abgelaufen' }).count().then(n => n > 0), 8000), 'und meldet das mit Knopf zum Neu-Anmelden');
+  console.log('--- Passwort vergessen');
+  const ctxC = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const C = await setup(ctxC); const c = C.p;
+  await c.goto(`${ORIGIN}/index.html`); await ready(c);
+  const bar = await c.evaluate(() => { const t = [...document.querySelectorAll('#tabs .tab')].filter(x => x.checkVisibility()).map(x => x.getBoundingClientRect()); return { n: t.length, fit: t.every(r => r.left >= 0 && r.right <= innerWidth && r.width >= 60), scroll: document.documentElement.scrollWidth > innerWidth }; });
+  ok(bar.n === 4 && bar.fit && !bar.scroll, 'am Smartphone passen vier Reiter in die Leiste ' + JSON.stringify(bar));
+  await openLogin(c); await c.click('#authToForgot');
+  ok(await c.locator('#authPass').isHidden() && (await c.textContent('#authOk')) === 'Link senden', '„Passwort vergessen“ fragt nur nach der Adresse');
+  await c.fill('#authMail', 'erika@example.org'); await c.click('#authOk');
+  ok(await wait(() => c.textContent('#authMsg').then(t => /Link unterwegs/.test(t))) && fake.mails.at(-1).type === 'recovery', 'Link wird angefordert');
+  await c.click('#authClose');
+  await c.goto('about:blank'); await c.goto(`${ORIGIN}/index.html` + fake.link('erika@example.org', 'recovery')); await ready(c);
+  ok(await wait(() => c.evaluate(() => document.getElementById('authDlg').open)) && (await c.textContent('#authTitle')) === 'Neues Passwort', 'Link aus der Mail öffnet „Neues Passwort“');
+  await c.fill('#authPass', 'ganz-neu-456'); await c.click('#authOk');
+  ok(await toast(c, 'Neues Passwort gespeichert') && fake.users.get('erika@example.org').password === 'ganz-neu-456', 'neues Passwort ist gespeichert');
+  await ctxC.close();
+
+  console.log('--- Abgelaufene Anmeldung');
+  fake.refreshFails = true;
+  await b.evaluate(() => { const a = JSON.parse(localStorage.getItem('anprobe-account')); a.rt = 'rt-weg'; localStorage.setItem('anprobe-account', JSON.stringify(a)); });
+  await b.reload(); await ready(b);
+  ok(await toast(b, 'Anmeldung ist abgelaufen'), 'abgelaufene Anmeldung wird gemeldet, mit Knopf zum Anmelden');
+  ok(await wait(() => b.evaluate(() => localStorage.getItem('anprobe-account') === null)), 'und der Schlüssel ist gelöscht');
   fake.refreshFails = false;
 
-  console.log('--- Fehlermeldung bei falschem Client-Geheimnis');
-  fake.tokenFails = true;
-  await login(a);
-  await a.waitForSelector('html[data-ready]', { state: 'attached' });
-  ok(await wait(() => a.locator('.toast', { hasText: 'invalid_client' }).count().then(n => n > 0), 8000), 'Fehler des Hilfsdienstes nennt den Google-Grund (invalid_client)');
-  fake.tokenFails = false;
-
   console.log('--- Abmelden');
-  await signInAgain(a);
-  async function signInAgain(page) { await login(page); await page.waitForSelector('html[data-ready]', { state: 'attached' }); await wait(() => page.evaluate(() => (localStorage.getItem('anprobe-cloud') || '').includes('RT-secret'))); }
-  await a.click('#cloudBtn'); await menuOpen(a);
-  await a.click('#cloudOut'); await a.waitForFunction(() => document.getElementById('uiDlg').open); await a.click('#uiOk');
-  ok(await wait(async () => fake.revoked === 1), 'Abmelden widerruft den Zugriff bei Google');
-  ok(await a.evaluate(() => localStorage.getItem('anprobe-cloud')) === null, 'Schlüssel ist gelöscht');
-  ok(await cards(a) === 4 && remoteNames().length === 4, 'Daten hier und in Google Drive bleiben erhalten');
-  ok(await a.evaluate(() => !document.getElementById('cloudBtn').hasAttribute('data-on') && document.getElementById('cloudAvatar').hidden && getComputedStyle(document.getElementById('cloudBtn').querySelector('.acct-ico')).display !== 'none'), 'nach dem Abmelden zeigt der Knopf wieder „Anmelden“');
+  await a.click('#cloudBtn'); await menuOpen(a); await a.click('#cloudOut');
+  await a.waitForFunction(() => document.getElementById('uiDlg').open); await a.click('#uiOk');
+  ok(await wait(() => a.evaluate(() => localStorage.getItem('anprobe-account') === null)), 'Abmelden löscht den Schlüssel');
+  ok(await cards(a) === 5 && remoteNames('erika@example.org').split(',').length === 5, 'Daten hier und im Konto bleiben erhalten');
+  ok((await a.textContent('#cloudBtn')).trim() === 'Anmelden', 'danach heißt der Knopf wieder „Anmelden“');
 
-  console.log('--- Smartphone: Knopf bleibt sichtbar');
-  const ctxM = await browser.newContext({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
-  const M = await setup(ctxM); const m = M.p;
-  await m.goto(`${ORIGIN}/index.html`); await m.waitForSelector('html[data-ready]', { state: 'attached' });
-  const mb = await m.evaluate(() => { const b = document.getElementById('cloudBtn'), r = b.getBoundingClientRect(); return { shown: getComputedStyle(b).display !== 'none', w: r.width, right: r.right, vw: innerWidth, label: getComputedStyle(b.querySelector('.acct-label')).display, scroll: document.documentElement.scrollWidth > innerWidth }; });
-  ok(mb.shown && mb.w >= 44 && mb.right <= mb.vw && mb.label === 'none' && !mb.scroll, 'am Smartphone: runder Knopf (≥ 44 px) ohne Überlauf ' + JSON.stringify(mb));
-  // Das Menü bleibt auf jeder Breite ganz im Bild. Am Handy steht der Knopf in der zweiten Zeile und nicht am rechten Rand (Fehler in 1.16.0: Menü ragte links hinaus)
-  for (const [w, h] of [[320, 640], [360, 740], [390, 844], [768, 1024], [1280, 800]]) {
-    await m.setViewportSize({ width: w, height: h }); await m.waitForTimeout(350);   // das Menü schließt beim Ändern der Größe; ein Klick direkt danach zählt noch als „Schließen“
-    await m.click('#cloudBtn'); await menuOpen(m); await m.waitForTimeout(500);   // Einblend-Animation abwarten: währenddessen ist das Menü kurz kleiner
-    const g = await m.evaluate(() => {
-      const r = document.getElementById('acctMenu').getBoundingClientRect(), b = document.getElementById('cloudBtn').getBoundingClientRect();
-      const btns = [...document.querySelectorAll('#acctMenu button:not([hidden])')].map(x => { const q = x.getBoundingClientRect(); return [Math.round(q.left), Math.round(q.right)]; });
-      return { l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), bb: Math.round(b.bottom), br: Math.round(b.right), vw: document.documentElement.clientWidth, w: Math.round(r.width), btns };
-    });
-    ok(g.l >= 0 && g.r <= g.vw && g.t >= g.bb && g.btns.every(([a, z]) => a >= 0 && z <= g.vw), 'Menü liegt bei ' + w + ' px ganz im Bild ' + JSON.stringify({ links: g.l, rechts: g.r, breite: g.vw }));
-    ok(g.br < g.w + 8 || Math.abs(g.r - g.br) <= 1, 'und hängt am Knopf, wo Platz ist (Knopf rechts ' + g.br + ', Menü rechts ' + g.r + ')');
-    await m.keyboard.press('Escape'); await m.waitForFunction(() => !document.getElementById('acctMenu').matches(':popover-open'));
-  }
-  await ctxM.close();
+  console.log('--- Konto löschen');
+  await signIn(a, 'erika@example.org', 'ganz-neu-456');
+  await wait(() => a.evaluate(() => !!localStorage.getItem('anprobe-account')));
+  await a.click('#cloudBtn'); await menuOpen(a); await a.click('#cloudDel');
+  await a.waitForFunction(() => document.getElementById('uiDlg').open);
+  ok(/nicht rückgängig/.test(await a.textContent('#uiText')), 'Rückfrage warnt deutlich');
+  await a.click('#uiOk');
+  ok(await wait(() => fake.deleted === 1), 'das Konto wird gelöscht');
+  ok(backup('erika@example.org') === null && ![...fake.files.keys()].some(k => k.startsWith('backups/')), 'die Sicherung ist mit gelöscht');
+  ok(await a.evaluate(() => localStorage.getItem('anprobe-account') === null) && await cards(a) === 5, 'hier ist man abgemeldet, der Schrank bleibt');
 
-  // WebKit meldet eine abgebrochene Anfrage an Google (etwa wenn das Test-Dach eine Anfrage beim Aufräumen kappt) manchmal als Seitenfehler,
-  // obwohl die App den Fehler fängt und anzeigt. Nur diese eine Meldung wird beim Zählen übergangen und samt Anfrage ausgegeben.
-  const benign = e => engine === 'webkit' && /googleapis\.com\/drive\/v3\/.*due to access control checks/.test(e);
-  for (const [n, pg, errs, failed] of [['A', a, A.errors, A.failed], ['B', b, B.errors, B.failed]]) {
-    for (const e of errs.filter(benign)) console.log('INFO WebKit-Meldung zu einer abgebrochenen Google-Anfrage auf ' + n + ' (übergangen): ' + e.slice(0, 160) + ' | fehlgeschlagen: ' + failed.join('; '));
-    const bad = errs.filter(e => !benign(e));
-    ok(bad.length === 0, 'keine Skriptfehler auf ' + n + ' ' + bad.join(' | '));
+  for (const [n, pg, errs] of [['A', a, A.errors], ['B', b, B.errors]]) {
+    ok(errs.length === 0, 'keine Skriptfehler auf ' + n + ' ' + errs.join(' | '));
     ok((await pg.evaluate(() => window.__csp)).length === 0, 'keine CSP-Verstöße auf ' + n + ' ' + JSON.stringify(await pg.evaluate(() => window.__csp)));
   }
 } finally {

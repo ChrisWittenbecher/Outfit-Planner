@@ -37,6 +37,16 @@ jobs:
       - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: npm run test:e2e
 
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sudo systemctl start postgresql.service && sudo -u postgres createuser --superuser "$USER"
+      - run: node tests/db/run.mjs   # Schema und Zugriffsregeln für Konto und Gruppen (supabase/schema.sql)
+
   audit:
     runs-on: ubuntu-latest
     timeout-minutes: 10

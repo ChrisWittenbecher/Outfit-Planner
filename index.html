@@ -9,8 +9,8 @@
   <meta name="description" content="Plane Outfits aus Screenshots und Fotos: Kleiderschrank, Anprobe-Board, Preise und Links an einem Ort.">
   <meta name="color-scheme" content="light dark">
   <meta name="referrer" content="no-referrer">
-  <meta name="app-version" content="2.1.0">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https:; manifest-src 'self'; connect-src 'self' https://anprobe.chris-wittenbecher.workers.dev https://www.googleapis.com https://api.open-meteo.com; worker-src 'self' blob:; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="app-version" content="2.2.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https:; manifest-src 'self'; connect-src 'self' https://anprobe.chris-wittenbecher.workers.dev https://api.open-meteo.com; worker-src 'self' blob:; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
   <link rel="icon" type="image/png" sizes="48x48" href="assets/icons/icon48.png">
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-180.png">
   <link rel="manifest" href="manifest.webmanifest">
@@ -26,7 +26,6 @@
   <link rel="modulepreload" href="js/core.js">
   <link rel="modulepreload" href="js/haptics.js">
   <link rel="modulepreload" href="js/cloud.js">
-  <link rel="modulepreload" href="js/cloudauth.js">
   <link rel="modulepreload" href="js/syncmerge.js">
   <link rel="modulepreload" href="js/storage.js">
   <link rel="modulepreload" href="js/history.js">
@@ -83,6 +82,9 @@
   <link rel="modulepreload" href="js/feedback.js">
   <link rel="modulepreload" href="js/feedbackdlg.js">
   <link rel="modulepreload" href="js/guard.js">
+  <link rel="modulepreload" href="js/supa.js">
+  <link rel="modulepreload" href="js/supamodel.js">
+  <link rel="modulepreload" href="js/groups.js">
   <script src="js/recover.js" defer></script>
   <script type="module" src="js/main.js"></script>
   <script src="js/fallback.js" defer></script>
@@ -96,6 +98,7 @@
       <button type="button" role="tab" id="tab-schrank" class="tab" data-view="schrank" aria-controls="view-schrank" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 7.5a2.5 2.5 0 1 0-2.5-2.5"/><path d="M12 7.5V10l8.2 5.4a1 1 0 0 1-.55 1.84H4.35a1 1 0 0 1-.55-1.84L12 10"/></svg><span>Schrank</span></button>
       <button type="button" role="tab" id="tab-vorschlaege" class="tab" data-view="vorschlaege" aria-controls="view-vorschlaege" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 16v4M17 18h4"/></svg><span>Vorschläge</span></button>
       <button type="button" role="tab" id="tab-auswertung" class="tab" data-view="auswertung" aria-controls="view-auswertung" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 20v-7M12 20V5M19 20v-10"/></svg><span>Auswertung</span></button>
+      <button type="button" role="tab" id="tab-gruppen" class="tab" data-view="gruppen" aria-controls="view-gruppen" aria-selected="false" tabindex="-1" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.7a3.5 3.5 0 0 1 0 6.6M18 14.3c2.1.7 3.5 2.8 3.5 5.7"/></svg><span>Gruppen</span></button>
     </nav>
     <div class="actions" role="toolbar" aria-label="Hauptaktionen">
       <button type="button" class="ibtn" id="undo" title="Rückgängig (Strg+Z)" aria-label="Rückgängig" disabled><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg></button>
@@ -108,9 +111,8 @@
       <input type="file" id="impf" accept="application/json" hidden>
       <button type="button" class="pri" id="addBtn" aria-haspopup="dialog">+ Kleidungsstück hinzufügen</button>
       <button type="button" class="ibtn more-btn" id="more" aria-haspopup="dialog" aria-label="Mehr" title="Mehr">⋯</button>
-      <button type="button" id="cloudBtn" class="acct" title="Mit Google anmelden" aria-label="Mit Google anmelden" hidden>
+      <button type="button" id="cloudBtn" class="acct" title="Anmelden" aria-label="Anmelden" hidden>
         <svg class="acct-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
-        <img class="acct-img" id="cloudAvatar" alt="" width="30" height="30" referrerpolicy="no-referrer" decoding="async" hidden>
         <span class="acct-init" id="cloudInit" aria-hidden="true" hidden></span>
         <span class="acct-label">Anmelden</span>
       </button>
@@ -287,9 +289,53 @@
       <ul class="idle-list" id="idleList"></ul>
       <p class="hint" id="idleMore" hidden></p>
       <div class="cal-act"><button type="button" id="statCal">Kalender öffnen</button></div>
-      <p class="note">Gezählt wird, wenn du ein Outfit als „getragen“ einträgst (Kalender oder „Heute getragen“). Die Daten bleiben auf deinem Gerät, mit der Google-Sicherung auch in deinem Google Drive.</p>
+      <p class="note">Gezählt wird, wenn du ein Outfit als „getragen“ einträgst (Kalender oder „Heute getragen“). Die Daten bleiben auf deinem Gerät, angemeldet auch in deinem Konto.</p>
     </aside>
     <div id="statLive" class="sr-only" role="status" aria-live="polite"></div>
+  </div>
+
+  <div class="page" id="view-gruppen" role="tabpanel" aria-labelledby="tab-gruppen" hidden>
+    <section class="panel page-main" aria-labelledby="grpTitle">
+      <div class="page-head page-head--row">
+        <div><h2 id="grpTitle" class="page-title" tabindex="-1">Gruppen</h2><p class="meta">Outfits teilen, bewerten und besprechen</p></div>
+        <div class="grp-acts" id="grpIn" hidden>
+          <button type="button" id="grpNew">Neue Gruppe</button>
+          <button type="button" id="grpJoin">Mit Code beitreten</button>
+        </div>
+      </div>
+      <div id="grpOut" class="grp-out" hidden>
+        <p>Mit einem Konto teilst du Outfits mit Freundinnen und Freunden. In einer Gruppe seht ihr eure Outfits als Bild mit Teileliste, vergebt Sterne und schreibt Kommentare.</p>
+        <p class="hint">Sichtbar ist alles nur für Mitglieder der Gruppe. Beitreten geht nur mit dem Einladungscode.</p>
+        <div class="cal-act"><button type="button" class="pri" id="grpLogin">Anmelden</button><button type="button" id="grpSignup">Konto anlegen</button></div>
+      </div>
+      <p class="hint" id="grpState" role="status" hidden></p>
+      <div id="grpEmpty" class="grp-out" hidden>
+        <p>Du bist noch in keiner Gruppe.</p>
+        <div class="cal-act"><button type="button" class="pri" id="grpNew2">Gruppe anlegen</button><button type="button" id="grpJoin2">Mit Code beitreten</button></div>
+      </div>
+      <div class="chips" id="grpChips" role="group" aria-label="Gruppe wählen" hidden></div>
+      <div class="grp-head" id="grpHead" hidden>
+        <div><h3 id="grpName" tabindex="-1"></h3><small id="grpCount" class="meta"></small></div>
+        <div class="grp-acts"><button type="button" class="ibtn" id="grpReload" aria-label="Neu laden" title="Neu laden"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button><button type="button" class="pri" id="grpShare">Outfit teilen</button></div>
+      </div>
+      <ul id="grpFeed" class="grp-feed"></ul>
+      <div class="cal-act"><button type="button" id="grpMore" hidden>Ältere Beiträge laden</button></div>
+    </section>
+    <aside class="panel page-side" id="grpSide" aria-labelledby="grpSideTitle" hidden>
+      <h2 id="grpSideTitle">Gruppe</h2>
+      <section class="sug-sec" aria-labelledby="grpCodeTitle">
+        <h3 id="grpCodeTitle">Einladungscode</h3>
+        <p class="grp-code" id="grpCode"></p>
+        <div class="cal-act"><button type="button" class="small" id="grpCopy">Einladung kopieren</button><button type="button" class="small" id="grpNewCode" hidden>Neuer Code</button></div>
+      </section>
+      <section class="sug-sec" aria-labelledby="grpMemTitle">
+        <h3 id="grpMemTitle">Mitglieder</h3>
+        <ul class="grp-members" id="grpMembers"></ul>
+      </section>
+      <div class="cal-act"><button type="button" class="acct-out" id="grpLeave">Gruppe verlassen</button></div>
+      <p class="note">Geteilt wird ein Bild des Outfits und die Teileliste mit Name, Preis und Shop-Link. Deine übrigen Teile und Fotos bleiben privat.</p>
+    </aside>
+    <div id="grpLive" class="sr-only" role="status" aria-live="polite"></div>
   </div>
   </main>
 
@@ -343,31 +389,70 @@
     </div>
   </dialog>
 
-  <!-- Konto-Menü (Dropdown am Konto-Knopf): Google-Konto, Backup und Wiederherstellen -->
+  <!-- Konto-Menü (Dropdown am Konto-Knopf): Konto, Backup und Wiederherstellen -->
   <div id="acctMenu" class="acct-menu" popover aria-label="Konto und Backup">
     <div class="who" id="cloudWho" hidden>
-      <img id="cloudWhoImg" alt="" width="44" height="44" referrerpolicy="no-referrer" hidden>
-      <span id="cloudWhoInit" class="who-init" aria-hidden="true" hidden></span>
+      <span id="cloudWhoInit" class="who-init" aria-hidden="true"></span>
       <div class="who-text"><strong id="cloudName"></strong><span id="cloudMail"></span></div>
     </div>
     <p id="cloudState" class="cloud-state" role="status" hidden></p>
-    <button type="button" id="cloudIn" class="pri acct-in" hidden>Mit Google anmelden</button>
+    <button type="button" id="cloudIn" class="pri acct-in" hidden>Anmelden oder Konto anlegen</button>
     <div class="acct-data" role="group" aria-label="Daten sichern">
       <button type="button" id="exp" title="Alle Daten als Datei sichern">Backup</button>
       <button type="button" id="imp" title="Backup-Datei einlesen">Wiederherstellen</button>
     </div>
     <button type="button" id="cloudOut" class="acct-out" hidden>Abmelden</button>
+    <button type="button" id="cloudDel" class="acct-del" hidden>Konto löschen</button>
   </div>
   <dialog id="cloudConflict" aria-labelledby="ccTitle">
     <div class="grab" aria-hidden="true"></div>
     <h2 id="ccTitle" class="menu-title">Zwei verschiedene Stände</h2>
-    <p class="cloud-text">Auf diesem Gerät und in Google Drive gibt es unterschiedliche Daten. Was soll gelten?</p>
+    <p class="cloud-text">Auf diesem Gerät und in deinem Konto gibt es unterschiedliche Daten. Was soll gelten?</p>
     <div class="menu-list">
       <button type="button" id="ccMerge" class="pri">Beides zusammenführen (empfohlen)</button>
-      <button type="button" id="ccRemote">Stand von Google übernehmen</button>
+      <button type="button" id="ccRemote">Stand aus dem Konto übernehmen</button>
       <button type="button" id="ccLocal">Diesen Stand behalten</button>
     </div>
     <p class="cloud-text">Nach „Übernehmen“ und „Zusammenführen“ holt dich „Rückgängig“ zum bisherigen Stand zurück.</p>
+  </dialog>
+
+  <!-- Konto: Anmelden, Registrieren, Passwort vergessen, neues Passwort (js/cloud.js) -->
+  <dialog id="authDlg" aria-labelledby="authTitle">
+    <div class="grab" aria-hidden="true"></div>
+    <h2 id="authTitle" class="menu-title">Anmelden</h2>
+    <p class="hint" id="authText"></p>
+    <form id="authForm" novalidate>
+      <div id="authNameRow"><label for="authName">Dein Name (für deine Gruppen)</label><input id="authName" maxlength="40" autocomplete="nickname" enterkeyhint="next"></div>
+      <div id="authMailRow"><label for="authMail">E-Mail-Adresse</label><input id="authMail" type="email" maxlength="254" autocomplete="email" autocapitalize="off" spellcheck="false" inputmode="email" enterkeyhint="next"></div>
+      <div id="authPassRow"><label for="authPass">Passwort</label><input id="authPass" type="password" maxlength="72" autocomplete="current-password" enterkeyhint="go"><p class="hint" id="authPassHint">Mindestens 8 Zeichen.</p></div>
+      <p class="hint" id="authMsg" role="alert" hidden></p>
+      <div class="foot"><button type="button" id="authClose">Abbrechen</button><button type="submit" class="pri" id="authOk">Anmelden</button></div>
+    </form>
+    <div class="auth-switch">
+      <button type="button" class="link" id="authToForgot">Passwort vergessen?</button>
+      <button type="button" class="link" id="authToUp">Noch kein Konto? Konto anlegen</button>
+      <button type="button" class="link" id="authToIn" hidden>Schon ein Konto? Anmelden</button>
+    </div>
+  </dialog>
+
+  <!-- Outfit in einer Gruppe teilen (js/groups.js) -->
+  <dialog id="postDlg" aria-labelledby="postTitleH">
+    <div class="grab" aria-hidden="true"></div>
+    <h2 id="postTitleH" class="menu-title">Outfit teilen</h2>
+    <form id="postForm" novalidate>
+      <div class="g2">
+        <div><label for="postPick">Outfit</label><select id="postPick" autocomplete="off"></select></div>
+        <div><label for="postGroup">Gruppe</label><select id="postGroup" autocomplete="off"></select></div>
+      </div>
+      <div id="postPrev" class="post-prev"></div>
+      <label for="postTitle">Titel</label>
+      <input id="postTitle" maxlength="80" autocomplete="off" enterkeyhint="next">
+      <label for="postNote">Beschreibung (optional)</label>
+      <textarea id="postNote" rows="3" maxlength="500" autocomplete="off" placeholder="z. B. Für die Hochzeit am Samstag – was meint ihr?"></textarea>
+      <p class="hint">Die Gruppe sieht das Bild und die Teileliste mit Name, Preis und Shop-Link.</p>
+      <p class="hint err" id="postErr" role="alert" hidden></p>
+      <div class="foot"><button type="button" id="postClose">Abbrechen</button><button type="submit" class="pri" id="postSend">Teilen</button></div>
+    </form>
   </dialog>
 
   <dialog id="uiDlg" aria-labelledby="uiTitle">

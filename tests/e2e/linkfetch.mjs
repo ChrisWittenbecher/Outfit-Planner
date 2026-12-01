@@ -11,7 +11,7 @@ try {
   console.log('--- ohne eingerichteten Dienst');
   let ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   let p = await ctx.newPage();
-  await p.route(`${ORIGIN}/js/config.js`, r => r.fulfill({ contentType: 'text/javascript', body: "export const WORKER_URL = ''; export const GOOGLE_CLIENT_ID = '';" }));
+  await p.route(`${ORIGIN}/js/config.js`, r => r.fulfill({ contentType: 'text/javascript', body: "export const WORKER_URL = ''; export const SUPABASE_URL = ''; export const SUPABASE_ANON_KEY = '';" }));
   await p.goto(`${ORIGIN}/index.html`); await p.waitForSelector('html[data-ready]', { state: 'attached' });
   await p.click('#addBtn'); await p.waitForFunction(() => document.getElementById('addDlg').open);
   ok(await p.isHidden('#wayLink'), 'ohne Dienst gibt es im Auswahl-Blatt keinen Weg „Link einfügen“');
@@ -25,7 +25,7 @@ try {
   const seen = [], errors = [], external = [];
   p.on('pageerror', e => errors.push(e.message));
   p.on('request', r => { if (!r.url().startsWith(ORIGIN) && !r.url().startsWith('data:') && !r.url().startsWith('blob:')) external.push(r.url()); });
-  await p.route(`${ORIGIN}/js/config.js`, r => r.fulfill({ contentType: 'text/javascript', body: `export const WORKER_URL = '${W}'; export const GOOGLE_CLIENT_ID = '';` }));
+  await p.route(`${ORIGIN}/js/config.js`, r => r.fulfill({ contentType: 'text/javascript', body: `export const WORKER_URL = '${W}'; export const SUPABASE_URL = ''; export const SUPABASE_ANON_KEY = '';` }));
   await p.route(`${ORIGIN}/index.html`, async r => { const res = await r.fetch(); r.fulfill({ response: res, body: (await res.text()).replace("connect-src 'self'", `connect-src 'self' ${W}`) }); });
   await p.route(`${W}/**`, r => {
     const u = new URL(r.request().url());
