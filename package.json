@@ -11,7 +11,7 @@
     "test:db": "node tests/db/run.mjs"
   },
   "devDependencies": {
-    "playwright": "^1.65.0",
+    "playwright": "^1.65.1",
     "typescript": "^7.0.2"
   }
 }
