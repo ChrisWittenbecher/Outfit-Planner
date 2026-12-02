@@ -13,5 +13,5 @@ export const WORKER_URL = 'https://anprobe.chris-wittenbecher.workers.dev';
  * Leer lassen, solange nichts eingerichtet ist: Dann bleiben Anmelden und Gruppen ausgeblendet, die App läuft wie gewohnt nur auf dem Gerät.
  * Dieselbe Adresse muss in index.html bei connect-src stehen (ein Test prüft das).
  */
-export const SUPABASE_URL = '';
-export const SUPABASE_ANON_KEY = '';
+export const SUPABASE_URL = 'https://fhpcfxycflkadvkbexqz.supabase.co';
+export const SUPABASE_ANON_KEY = 'sb_publishable_hNqxy6Nyl5kG1vtJfl77nQ_XFThbDIn';
