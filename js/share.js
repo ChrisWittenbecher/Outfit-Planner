@@ -3,6 +3,7 @@ import { BOARD } from './geometry.js';
 import { $, imgOf, item, loadImg, state } from './core.js';
 import { toast } from './ui.js';
 import { canShareImage, classifyShareError, shareFileName } from './sharefile.js';
+import { hooks } from './hooks.js';
 
 // Outfit als Bild: wird auf dem Gerät gezeichnet, nichts geht an einen Server. Dieselbe Zeichnung dient dem Speichern („Als Bild laden“)
 // und dem Teilen über das Menü des Systems (Dateien per navigator.share). Wo das nicht geht, wird die Datei gespeichert.
@@ -14,18 +15,20 @@ const usable = p => p && Number.isFinite(p.x) && Number.isFinite(p.y) && Number.
 
 /**
  * Zeichnet die Teile in Boardreihenfolge (das letzte liegt vorn). Teile, die es nicht mehr gibt oder deren Bild nicht lädt, werden übersprungen.
+ * Mit board = true wie auf dem Board gerade zu sehen: mit Figur und angezogenen (verzogenen) Bildern, falls die Figur an ist.
  * @returns {Promise<{ canvas: HTMLCanvasElement, drawn: number, skipped: number }>}
  */
-export async function drawOutfit(pieces, bg) {
+export async function drawOutfit(pieces, bg, { board = false } = {}) {
   const c = document.createElement('canvas'); c.width = BOARD.w * SCALE; c.height = BOARD.h * SCALE;
   const x = c.getContext('2d');
   x.fillStyle = bg; x.fillRect(0, 0, c.width, c.height);
-  const imgs = await Promise.all(pieces.map(async p => { try { const src = usable(p) && imgOf(p.id); return src ? await loadImg(src) : null; } catch { return null; } }));
+  if (board) hooks.figure?.(x, SCALE);
+  const imgs = await Promise.all(pieces.map(async p => { try { const src = usable(p) && ((board && hooks.source?.(p.id)) || imgOf(p.id)); return src ? await loadImg(src) : null; } catch { return null; } }));
   let drawn = 0;
   pieces.forEach((p, k) => {
     const im = imgs[k]; if (!im || !im.width) return;
     const w = p.w * SCALE, h = w * im.height / im.width;
-    x.save(); x.globalCompositeOperation = item(p.id)?.cut ? 'source-over' : 'multiply';
+    x.save(); x.globalCompositeOperation = item(p.id)?.cut || (board && hooks.source?.(p.id)) ? 'source-over' : 'multiply';
     x.translate(p.x * SCALE + w / 2, p.y * SCALE + h / 2); x.rotate((p.r || 0) * Math.PI / 180);   // Drehung um die Mitte
     x.drawImage(im, -w / 2, -h / 2, w, h); x.restore();
     drawn++;
@@ -33,8 +36,8 @@ export async function drawOutfit(pieces, bg) {
   return { canvas: c, drawn, skipped: pieces.length - drawn };
 }
 
-async function makeFile(pieces, name) {
-  const { canvas, drawn, skipped } = await drawOutfit(pieces, stage());
+async function makeFile(pieces, name, board) {
+  const { canvas, drawn, skipped } = await drawOutfit(pieces, stage(), { board });
   try {
     if (!drawn) return null;
     const blob = await new Promise((res, rej) => canvas.toBlob(b => b ? res(b) : rej(new Error('toBlob')), 'image/png'));
@@ -72,11 +75,11 @@ async function send(file, title, skipped, again = false) {
 
 let busy = false;
 /** @param {HTMLElement} btn Knopf, der gedrückt wurde @param {'share' | 'save'} how */
-async function run(btn, pieces, how, name, title) {
+async function run(btn, pieces, how, name, title, board = false) {
   if (busy || !pieces.length) return;
   busy = true; btn.setAttribute('aria-busy', 'true');
   try {
-    const made = await makeFile(pieces.map(p => ({ ...p })), name);
+    const made = await makeFile(pieces.map(p => ({ ...p })), name, board);
     if (!made) { toast(FAIL, { kind: 'error' }); return; }
     if (how === 'save') { save(made.file); if (made.skipped) toast(missing(made.skipped)); return; }
     await send(made.file, title, made.skipped);
@@ -87,5 +90,5 @@ async function run(btn, pieces, how, name, title) {
 /** Gespeichertes Outfit teilen (Knopf in der Liste „Gespeichert“). */
 export const shareSaved = (btn, outfit) => run(btn, outfit.pieces, 'share', outfit.name, outfit.name);
 
-$('png').onclick = () => run($('png'), state.board, 'save', '', 'Outfit');
-$('shareBtn').onclick = () => run($('shareBtn'), state.board, 'share', '', 'Outfit');
+$('png').onclick = () => run($('png'), state.board, 'save', '', 'Outfit', true);
+$('shareBtn').onclick = () => run($('shareBtn'), state.board, 'share', '', 'Outfit', true);

@@ -7,6 +7,7 @@ import { renderSum } from './outfits.js';
 import { persist } from './storage.js';
 import { step, undo } from './history.js';
 import { toast } from './ui.js';
+import { hooks } from './hooks.js';
 
 const measured = new Map();
 const FALLBACK = { aspect: 1.3, waist: Fit.DEFAULTS.waist, hem: Fit.DEFAULTS.hem };
@@ -36,6 +37,8 @@ let tok = 0;
  * @returns {Promise<boolean|null>} true = angeordnet, false = Fehler, null = von einem neueren Aufruf abgelöst oder nichts zu tun
  */
 export async function fitBoard(){
+  const dressed = await hooks.fit?.();   // Figur an: Teile werden angezogen statt nur angeordnet
+  if(dressed !== null && dressed !== undefined) return dressed;
   const my = ++tok;
   try{
     const parts = (await Promise.all(state.board.map(async p => {

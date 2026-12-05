@@ -1,4 +1,4 @@
-const VERSION = '2.2.1';
+const VERSION = '2.3.0';
 const CACHE = 'anprobe-' + VERSION;
 const HOME = new URL('index.html', self.registration.scope).href;
 

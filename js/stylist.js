@@ -1,5 +1,6 @@
 // @ts-check
 import { daysBetween, wearStats } from './wear.js';
+import { LINE_LABEL, TYPES, isType, kibbeFit } from './kibbe.js';
 
 /** @typedef {'kalt' | 'mild' | 'warm' | 'regen'} Weather */
 /** @typedef {{ id: string, name: string, cat: string, color?: string, tags?: string[], status?: string }} Piece */
@@ -28,7 +29,9 @@ const NEED = {
 };
 /** Abzug für Teile, die im vorigen Satz Vorschläge schon vorkamen (damit „Neue Vorschläge“ wirklich andere Teile nutzt). */
 const AVOID = 2.5;
-const POOL = 5;   // so viele Kandidaten je Kategorie kommen in die engere Wahl
+const POOL = 5;
+/** So stark zählt der Stiltyp (Kibbe) gegenüber Wetter und Anlass. */
+const KIBBE_WEIGHT = 1.2;   // so viele Kandidaten je Kategorie kommen in die engere Wahl
 
 /** Kleine, deterministische Zufallsfolge (gleiche Zahl → gleiche Folge). @param {number} seed */
 export function rng(seed) {
@@ -88,7 +91,8 @@ export function colorHarmony(colors) {
  * Schlägt Outfits aus den vorhandenen Teilen vor. Wunschlisten-Teile zählen nicht.
  * @param {readonly Piece[]} items
  * @param {readonly { d: string, items: string[] }[]} wears
- * @param {{ weather: Weather, today: string, seed?: number, count?: number, avoid?: readonly string[], occasion?: Occasion, preferRare?: boolean, wishlist?: boolean }} opts
+ * @param {{ weather: Weather, today: string, seed?: number, count?: number, avoid?: readonly string[], occasion?: Occasion, preferRare?: boolean, wishlist?: boolean, kibbe?: string }} opts
+ *   kibbe: Stiltyp nach Kibbe (siehe kibbe.js); Teile, deren Tags oder Name zu seinen Linien passen, werden bevorzugt
  *   avoid: Teile, die gerade schon gezeigt wurden und diesmal zurückstehen sollen; occasion: Anlass (Tags); preferRare: lange Nichtgetragenes bevorzugen (Standard: ja); wishlist: auch Wunschlisten-Teile (Standard: nein)
  * @returns {{ suggestions: Suggestion[], missing: string[], tagged: number }} tagged: so viele Teile tragen den Tag des gewählten Anlasses
  */
@@ -97,6 +101,7 @@ export function suggest(items, wears, opts) {
   const need = NEED[weather] || NEED.mild;
   const avoid = new Set(Array.isArray(opts.avoid) ? opts.avoid : []);
   const occasion = opts.occasion && OCCASIONS.includes(opts.occasion) ? opts.occasion : undefined, rare = opts.preferRare !== false;
+  const kibbe = isType(opts.kibbe) ? opts.kibbe : undefined;
   const own = items.filter(i => i && (opts.wishlist === true || i.status !== 'wish'));
   const tagged = occasion ? own.filter(i => occasionFit(i, occasion).tag).length : 0;
   const stats = wearStats(/** @type {any} */ (wears), today);
@@ -106,7 +111,7 @@ export function suggest(items, wears, opts) {
     const s = stats.get(it.id), idle = s ? daysBetween(s.last, today) : null;
     const wish = it.status === 'wish';
     const fresh = wish ? (rare ? 1.5 : 0) : idle === null ? (rare ? 2.5 : 0) : idle <= 2 ? -2 : rare ? Math.min(idle, 90) / 30 : 0;   // Wunschteile: weder bevorzugt noch benachteiligt
-    base.set(it.id, { score: fresh + weatherFit(it, weather).score + occasionFit(it, occasion).score + rnd() * 1.5 - (avoid.has(it.id) ? AVOID : 0), idle });
+    base.set(it.id, { score: fresh + weatherFit(it, weather).score + occasionFit(it, occasion).score + kibbeFit(it, kibbe).score * KIBBE_WEIGHT + rnd() * 1.5 - (avoid.has(it.id) ? AVOID : 0), idle });
   }
   const top = (/** @type {string} */ cat) => own.filter(i => i.cat === cat).sort((a, b) => /** @type {number} */ (base.get(b.id)?.score) - /** @type {number} */ (base.get(a.id)?.score) || (a.id < b.id ? -1 : 1)).slice(0, POOL);
   const missing = need.req.filter(c => !own.some(i => i.cat === c));
@@ -135,16 +140,20 @@ export function suggest(items, wears, opts) {
     for (const c of all) {
       if (out.length >= count) break;
       if (out.some(o => o.ids.length === c.pick.length && Math.max(c.pick.length - shared(c.pick, o.ids), o.ids.length - shared(c.pick, o.ids)) < minDiff)) continue;
-      out.push({ ids: ORDER.flatMap(cat => c.pick.filter(p => p.cat === cat).map(p => p.id)), score: c.score, reasons: why(c.pick, weather, base, occasion, rare) });
+      out.push({ ids: ORDER.flatMap(cat => c.pick.filter(p => p.cat === cat).map(p => p.id)), score: c.score, reasons: why(c.pick, weather, base, occasion, rare, kibbe) });
     }
   }
   return { suggestions: out.slice(0, count), missing, tagged };
 }
 
-/** @param {Piece[]} pick @param {Weather} weather @param {Map<string, { score: number, idle: number | null }>} base @param {Occasion | undefined} [occasion] @param {boolean} [rare] mit false fehlt der Hinweis „lange nicht getragen“ */
-function why(pick, weather, base, occasion, rare = true) {
+/** @param {Piece[]} pick @param {Weather} weather @param {Map<string, { score: number, idle: number | null }>} base @param {Occasion | undefined} [occasion] @param {boolean} [rare] mit false fehlt der Hinweis „lange nicht getragen“ @param {string} [kibbe] Stiltyp */
+function why(pick, weather, base, occasion, rare = true, kibbe) {
   /** @type {string[]} */
   const r = [];
+  if (kibbe && isType(kibbe)) {
+    const best = pick.map(p => ({ p, f: kibbeFit(p, kibbe) })).filter(x => x.f.good).sort((a, b) => b.f.score - a.f.score)[0];
+    if (best && best.f.good) r.push('Passt zu ' + TYPES[/** @type {import('./kibbe.js').TypeId} */ (kibbe)].name + ': „' + best.p.name + '“ (' + LINE_LABEL[best.f.good.line] + ')');
+  }
   const h = colorHarmony(pick.map(p => p.color));
   if (h.note) r.push(h.note);
   const occ = occasion ? pick.map(p => ({ p, f: occasionFit(p, occasion) })).find(x => x.f.tag) : undefined;

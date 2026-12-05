@@ -256,13 +256,13 @@ async function preview() {
   if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = ''; }
   $('postPrev').replaceChildren();
   if (!src) return;
-  const blob = await render(src.pieces).catch(() => null);
+  const blob = await render(src.pieces, src.id === BOARD).catch(() => null);
   if (my !== previewTok || !blob) return;
   previewUrl = URL.createObjectURL(blob);
   const im = new Image(); im.src = previewUrl; im.alt = 'Vorschau des Bildes'; $('postPrev').append(im);
 }
-async function render(pieces) {
-  const { canvas, drawn } = await drawOutfit(pieces.map(p => ({ ...p })), getComputedStyle($('board')).backgroundColor || '#ececf1');
+async function render(pieces, board = false) {
+  const { canvas, drawn } = await drawOutfit(pieces.map(p => ({ ...p })), getComputedStyle($('board')).backgroundColor || '#ececf1', { board });
   try {
     if (!drawn) throw new Error('leer');
     return await new Promise((res, rej) => canvas.toBlob(b => b ? res(b) : rej(new Error('toBlob')), 'image/jpeg', 0.85));
@@ -290,7 +290,7 @@ $('postForm').addEventListener('submit', async e => {
   const id = crypto.randomUUID(), path = gid + '/' + id + '.jpg';
   let uploaded = false;
   try {
-    const blob = await render(src.pieces).catch(() => { throw S.fail('render'); });
+    const blob = await render(src.pieces, src.id === BOARD).catch(() => { throw S.fail('render'); });
     await S.upload(BUCKET, path, blob, { type: 'image/jpeg' }); uploaded = true;
     await S.db('posts', { method: 'POST', body: { id, group_id: gid, title, note, image: path, items: postItems(src.pieces, item) }, headers: { prefer: 'return=minimal' } });
     closeDialog(pdlg);
