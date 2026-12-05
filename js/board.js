@@ -11,6 +11,7 @@ import { renderSum } from './outfits.js';
 import { persist } from './storage.js';
 import { noDrag, pinchCount, touches } from './gestures.js';
 import { renderGrid } from './wardrobe.js';
+import { hooks } from './hooks.js';
 
 export function toggle(i){
   const auto = !state.board.length || state.fitted;
@@ -89,7 +90,7 @@ export function renderBoard(){
   $('fit').disabled = $('png').disabled = $('shareBtn').disabled = !state.board.length;
   $('board').classList.toggle('has-sel', !!state.sel); showSelInfo();
   state.board.forEach((p, idx) => {
-    const im = new Image(); im.src = imgOf(p.id); im.className = 'p' + (p.id === state.sel ? ' sel' : '') + mb(item(p.id)); im.draggable = false; im.alt = '';
+    const im = new Image(); im.src = hooks.source?.(p.id) || imgOf(p.id); im.className = 'p' + (p.id === state.sel ? ' sel' : '') + mb(item(p.id)); im.draggable = false; im.alt = '';
     stylePiece(p, im); im.style.zIndex = String(idx + 1); pieceEls.set(p.id, im);
     im.onload = () => { aspects.set(p.id, im.naturalHeight / im.naturalWidth); if(p.id === state.sel){ placeKnob(p); syncBench(); } };
     im.onpointerdown = e => {

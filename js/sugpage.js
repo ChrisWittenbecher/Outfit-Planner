@@ -14,6 +14,7 @@ import { MAX_DAYS, capsule, packText } from './packing.js';
 import { dayKey } from './wear.js';
 import { cardSub, cardTitle, seedFor } from './suggestcard.js';
 import { currentView, go } from './nav.js';
+import { activeType } from './profile.js';
 import { headline, subline } from './weather.js';
 import { CACHE_MS, MESSAGES, getWeather } from './wx.js';
 
@@ -36,7 +37,7 @@ function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.
 function say(text) { const l = $('sugLive'); l.textContent = ''; setTimeout(() => { l.textContent = text; }, 30); }
 const current = () => suggest(state.data.items, state.data.wears, {
   weather: view.weather, today: today(), seed: seedFor(today(), view.round), count: 3, avoid: view.avoid,
-  occasion: view.occasion || undefined, preferRare: prefs.rare, wishlist: !prefs.own,
+  occasion: view.occasion || undefined, preferRare: prefs.rare, wishlist: !prefs.own, kibbe: activeType() || undefined,
 });
 
 function toBoard(s, title) {
@@ -236,3 +237,4 @@ function show() {
 }
 document.addEventListener('anprobe:view', show);
 document.addEventListener('anprobe:render', show);
+document.addEventListener('anprobe:profile', show);   // Stiltyp geändert: Vorschläge neu planen

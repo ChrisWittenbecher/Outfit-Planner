@@ -9,7 +9,7 @@
   <meta name="description" content="Plane Outfits aus Screenshots und Fotos: Kleiderschrank, Anprobe-Board, Preise und Links an einem Ort.">
   <meta name="color-scheme" content="light dark">
   <meta name="referrer" content="no-referrer">
-  <meta name="app-version" content="2.2.1">
+  <meta name="app-version" content="2.3.0">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https:; manifest-src 'self'; connect-src 'self' https://anprobe.chris-wittenbecher.workers.dev https://api.open-meteo.com https://fhpcfxycflkadvkbexqz.supabase.co; worker-src 'self' blob:; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
   <link rel="icon" type="image/png" sizes="48x48" href="assets/icons/icon48.png">
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-180.png">
@@ -85,6 +85,11 @@
   <link rel="modulepreload" href="js/supa.js">
   <link rel="modulepreload" href="js/supamodel.js">
   <link rel="modulepreload" href="js/groups.js">
+  <link rel="modulepreload" href="js/hooks.js">
+  <link rel="modulepreload" href="js/kibbe.js">
+  <link rel="modulepreload" href="js/body.js">
+  <link rel="modulepreload" href="js/profile.js">
+  <link rel="modulepreload" href="js/dummy.js">
   <script src="js/recover.js" defer></script>
   <script type="module" src="js/main.js"></script>
   <script src="js/fallback.js" defer></script>
@@ -152,6 +157,8 @@
         <button type="button" id="shuffle">Zufällig kombinieren</button>
         <button type="button" id="clear">Leeren</button>
         <button type="button" id="stageBtn" class="wide" title="Hintergrund des Boards: Automatisch, Hell, Mittel oder Dunkel">Bühne: Auto</button>
+        <button type="button" id="dummyBtn" aria-pressed="false">Figur: Aus</button>
+        <button type="button" id="bodyBtn" hidden>Maße</button>
         <button type="button" id="shareBtn" title="Outfit als Bild über das Teilen-Menü senden" disabled>Teilen</button>
         <button type="button" id="png" title="Outfit als Bilddatei speichern" disabled>Als Bild laden</button>
         <button type="button" class="pri" id="save">Outfit speichern</button>
@@ -252,6 +259,13 @@
             <button type="button" data-occ="Reise" aria-pressed="false">Reise</button>
           </div>
           <p class="hint" id="occHint" hidden></p>
+        </section>
+        <section class="sug-sec" id="styleSec" aria-labelledby="styleTitle">
+          <h3 id="styleTitle">Stiltyp (Kibbe)</h3>
+          <p class="style-now" id="styleNow"></p>
+          <p class="hint" id="styleHint"></p>
+          <label class="ck ck--tall"><input type="checkbox" id="styleUse"> Vorschläge nach Stiltyp planen</label>
+          <button type="button" class="small" id="styleOpen">Körperanalyse starten</button>
         </section>
         <section class="sug-sec" id="optSec" aria-labelledby="optTitle">
           <h3 id="optTitle">Auswahl</h3>
@@ -384,6 +398,7 @@
     <h2 id="moreTitle" class="menu-title">Mehr</h2>
     <div class="menu-list">
       <button type="button" id="mCal">Kalender</button>
+      <button type="button" id="mStyle">Stiltyp und Maße</button>
       <button type="button" id="mHaptic" hidden>Haptik: An</button>
       <button type="button" id="mClose">Schließen</button>
     </div>
@@ -414,6 +429,52 @@
       <button type="button" id="ccLocal">Diesen Stand behalten</button>
     </div>
     <p class="cloud-text">Nach „Übernehmen“ und „Zusammenführen“ holt dich „Rückgängig“ zum bisherigen Stand zurück.</p>
+  </dialog>
+
+  <!-- Stiltyp nach Kibbe und Maße für die Figur (js/profile.js). Alles bleibt auf dem Gerät. -->
+  <dialog id="kibbeDlg" aria-labelledby="kbTitle">
+    <div class="grab" aria-hidden="true"></div>
+    <h2 id="kbTitle" class="menu-title" tabindex="-1">Körperanalyse nach Kibbe</h2>
+    <div id="kbIntro">
+      <p>Das Kibbe-System ordnet deinen Körperbau einem von 13 Stiltypen zu: von lang und markant (Dramatic) über ausgewogen (Classic) bis weich und rund (Romantic). Jeder Typ hat Linien, Schnitte und Stoffe, die ihm schmeicheln.</p>
+      <p class="hint">15 Fragen zu Größe, Knochenbau, Körper und Gesicht. Antworte so, wie du von Natur aus gebaut bist, nicht nach Gewicht oder Training. Ein Spiegel und ein ehrlicher Blick helfen. Die Antworten bleiben auf diesem Gerät.</p>
+      <div class="cal-act"><button type="button" class="pri" id="kbStart">Analyse starten</button></div>
+      <label for="kbIntroPick">Oder direkt wählen</label>
+      <select id="kbIntroPick" autocomplete="off"></select>
+      <div class="foot"><button type="button" id="kbIntroClose">Schließen</button></div>
+    </div>
+    <div id="kbQuiz" hidden>
+      <p class="hint" id="kbStep"></p>
+      <div id="kbBar" class="kb-bar" role="progressbar" aria-label="Fortschritt" aria-valuemin="1" aria-valuemax="15" aria-valuenow="1"><i></i></div>
+      <fieldset class="kb-q">
+        <legend id="kbQ" tabindex="-1"></legend>
+        <div id="kbOpts" class="kb-opts"></div>
+      </fieldset>
+      <div class="foot"><button type="button" id="kbBack">Abbrechen</button><button type="button" class="pri" id="kbNext" disabled>Weiter</button></div>
+    </div>
+    <div id="kbResult" hidden>
+      <p class="kb-name"><b id="kbName"></b> <span id="kbDe" class="meta"></span></p>
+      <p id="kbText"></p>
+      <div class="g2 kb-lists">
+        <div><h3>Das steht dir</h3><ul id="kbTips"></ul></div>
+        <div><h3>Eher nicht</h3><ul id="kbAvoid"></ul></div>
+      </div>
+      <p class="hint" id="kbLines"></p>
+      <p class="hint" id="kbCounts" hidden></p>
+      <label class="ck ck--tall"><input type="checkbox" id="kbUse"> Vorschläge nach diesem Typ planen</label>
+      <label for="kbPick">Anderen Typ wählen</label>
+      <select id="kbPick" autocomplete="off"></select>
+      <p class="hint">Tipp: Vergib Tags wie „tailliert“, „fließend“, „oversized“ oder „Blazer“. Daran erkennt die App, welche Teile zu deinem Typ passen.</p>
+      <div class="foot"><button type="button" id="kbAgain">Analyse wiederholen</button><button type="button" id="kbToBody">Maße für die Figur</button><button type="button" class="pri" id="kbClose">Fertig</button></div>
+    </div>
+    <div id="kbBody" hidden>
+      <p class="hint">Mit deinen Maßen baut die App die Figur auf dem Board. Alles ist freiwillig; gemessen wird mit dem Maßband über leichter Kleidung. Schulterbreite: von Schulterknochen zu Schulterknochen über den Rücken.</p>
+      <div id="kbFields" class="g3"></div>
+      <p class="hint" id="kbBodyNote"></p>
+      <p class="hint err" id="kbBodyErr" role="alert" hidden></p>
+      <div class="foot"><button type="button" id="kbBodyReset">Leeren</button><button type="button" id="kbBodyClose">Abbrechen</button><button type="button" class="pri" id="kbBodySave">Speichern</button></div>
+    </div>
+    <div id="kbLive" class="sr-only" role="status" aria-live="polite"></div>
   </dialog>
 
   <!-- Konto: Anmelden, Registrieren, Passwort vergessen, neues Passwort (js/cloud.js) -->
